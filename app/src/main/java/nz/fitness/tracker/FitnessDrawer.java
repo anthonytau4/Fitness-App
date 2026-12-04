@@ -50,7 +50,7 @@ final class FitnessDrawer {
         LinearLayout label=a.col();label.setPadding(a.dp(13),0,0,0);
         TextView brand=a.text("FITNESS",10,a.LILAC);brand.setLetterSpacing(.17f);label.addView(brand);
         a.space(label,3);
-        TextView title=a.text(page==FitnessRoutes.HOME?"Your training":FitnessRoutes.title(page),18,a.WHITE);
+        TextView title=a.text(page==FitnessRoutes.HOME?"Home":FitnessRoutes.title(page),18,a.WHITE);
         title.setTypeface(null,Typeface.BOLD);title.setSingleLine();title.setEllipsize(TextUtils.TruncateAt.END);label.addView(title);
         bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         content.addView(bar);

@@ -9,15 +9,15 @@ import android.view.View;
 final class SquircleArt {
     private SquircleArt() {}
 
-    static View icon(MainActivity a,int kind,int color,float progress) {
-        View art=new Glyph(a,kind,color,Math.max(0,Math.min(1,progress)));
+    static Glyph icon(MainActivity a,int kind,int color,float progress) {
+        Glyph art=new Glyph(a,kind,color,Math.max(0,Math.min(1,progress)));
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return art;
     }
 
-    private static class Glyph extends View {
+    static final class Glyph extends View {
         final int kind,color;
-        final float progress;
+        private float progress;
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path=new Path();
 
@@ -25,6 +25,10 @@ final class SquircleArt {
             super(a);this.kind=kind;this.color=color;this.progress=progress;
         }
 
+        void progress(float value) {
+            float bounded=Math.max(0,Math.min(1,value));
+            if(progress!=bounded){progress=bounded;invalidate();}
+        }
         @Override protected void onDraw(Canvas c){
             float scale=Math.min(getWidth(),getHeight())/44f;
             c.save();c.translate((getWidth()-44*scale)/2f,(getHeight()-44*scale)/2f);c.scale(scale,scale);
