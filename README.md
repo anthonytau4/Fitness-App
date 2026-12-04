@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.26 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.27 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
@@ -63,6 +63,12 @@ Walking earns up to six XP per day, with at least five days of walking to reach 
 
 Opt in under **Settings → Check-ins and test alerts**. Pick local meal and water times and test the notification immediately or after 15 seconds. Recent food or water logs quiet the corresponding reminder. Movement reminders only use recent phone sensor readings, while tracking and during daytime, and may be delayed when the phone sleeps. A still phone does not mean you were still. The app cannot detect actual hunger, hydration or health needs.
 
+## Correct or backfill protein entries
+
+Open **Food → Daily protein → Protein log: edit or backfill** and choose the date. Edit an individual meal, snack or shake to update the day’s total without adding a duplicate. The original date and time stay put and a shake’s existing check-in timer doesn’t restart. To log something you missed, pick the past date first, then tap **Log a meal or snack** or **Log a protein shake**. A backfilled shake counts toward the selected date, not toward today or the current shake timer.
+
+The **Recent protein trend** line graph is available in the protein log and in **Activity trends → Protein**. Choose **3 hours**, **24 hours**, **7 days** or **1 month**. Short ranges show cumulative timed entries; longer ranges show daily totals with gaps for missing days. Entries backfilled without a time count only in the daily ranges.
+
 ## Protein shakes and pre-workout check
 
 Log a shake from Fitness or Food. Enter protein per serving and servings taken (fractions are accepted); add calories only if known. The app estimates total protein from your entries and tracks time since the last shake. Optional 15-, 30-, or 60-minute alerts are check-ins, not digestion estimates or a go-ahead to train. Check-in alerts use the Daily check-ins notification channel.
@@ -119,7 +125,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus,MealPlanRules,DailyScore,BackTrail}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,ProteinSeries,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus,MealPlanRules,DailyScore,BackTrail}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -139,6 +145,8 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.HomeStatusTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.MealPlanRulesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.DailyScoreTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.BackTrailTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProteinLogTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProteinSeriesTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

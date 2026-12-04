@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
  void nav(LinearLayout parent){
   LinearLayout r=row();int[] pages=FitnessRoutes.QUICK_TABS;
   for(int i=0;i<pages.length;i++){
-   final int id=pages[i];boolean active=id==page||(id==FitnessRoutes.HOME&&FitnessRoutes.fitnessArea(page))||(id==FitnessRoutes.FOOD&&page==FitnessRoutes.FOOD_PROGRAM);
+   final int id=pages[i];boolean active=id==page||(id==FitnessRoutes.HOME&&FitnessRoutes.fitnessArea(page))||(id==FitnessRoutes.FOOD&&FitnessRoutes.foodArea(page));
    android.widget.FrameLayout slot=new android.widget.FrameLayout(this);
    TextView label=text(FitnessRoutes.title(id),12,active?MINT:MUTED);
    if(active){label.setBackground(bg(0xff1c2925,0xff49645a,12));label.setTypeface(null,Typeface.BOLD);}
@@ -170,6 +170,7 @@ public class MainActivity extends Activity {
    case FitnessRoutes.WORKOUT: guided.render();break;
    case FitnessRoutes.FOOD: food.render();break;
    case FitnessRoutes.FOOD_PROGRAM: program.render();break;
+   case FitnessRoutes.PROTEIN_LOG: food.renderProteinLog();break;
    case FitnessRoutes.TRENDS: wellness.trends();break;
    case FitnessRoutes.HEALTH: health();break;
    case FitnessRoutes.STRENGTH: strength();break;

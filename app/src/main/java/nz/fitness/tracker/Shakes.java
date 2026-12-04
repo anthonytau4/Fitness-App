@@ -5,6 +5,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -94,10 +95,12 @@ final class Shakes {
                     refresh();
                 }).setNegativeButton("Back", null).show();
     }
-    void edit(LocalDate date, int index) {
+    void edit(LocalDate date, int index) { edit(date,index,a.page==0?0:FitnessRoutes.FOOD); }
+    void edit(LocalDate date, int index, int destination) {
         JSONArray items = a.food.entries(date);
         JSONObject old = items.optJSONObject(index);
         LinearLayout form = a.form();
+        form.addView(a.text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM uuuu",Locale.getDefault())),14,a.MINT));
         form.addView(a.text("Use the protein per serving from your label. Fractions are fine.", 14, a.MUTED));
         EditText name = a.field(form, "Shake name", old == null ? "Protein shake" : old.optString("name"), false);
         EditText per = a.field(form, "Protein per serving (g)", old == null ? "" : old.optString("per_serving"), true);
@@ -116,7 +119,6 @@ final class Shakes {
         };
         per.addTextChangedListener(watcher); servings.addTextChangedListener(watcher);
         watcher.onTextChanged("",0,0,0);
-        int destination = a.page == 0 ? 0 : 6;
         AlertDialog.Builder builder = new AlertDialog.Builder(a).setTitle(index < 0 ? "Log a shake" : "Edit shake")
                 .setView(a.wrap(form)).setNegativeButton("Cancel", null).setPositiveButton("Save", null);
         if (old != null) builder.setNeutralButton("Delete", (view, button) -> {
@@ -139,10 +141,11 @@ final class Shakes {
                 String title = name.getText().toString().trim();
                 next.put("kind", "shake").put("name", title.isEmpty() ? "Protein shake" : title.substring(0, Math.min(100, title.length())))
                     .put("protein", protein).put("per_serving", val).put("servings", qty)
-                    .put("logged_at", old == null ? System.currentTimeMillis() : old.optLong("logged_at"));
+                    .put("logged_at", ProteinMath.loggedAt(old!=null,old==null?0:old.optLong("logged_at"),date,LocalDate.now(),System.currentTimeMillis()));
                 if (calories >= 0) next.put("kcal", calories);
                 if (index < 0) items.put(next); else items.put(index, next);
                 a.food.store(date, items); dialog.dismiss(); a.show(destination);
+                if(destination==FitnessRoutes.PROTEIN_LOG)a.toast(old==null?"Shake logged":"Shake updated");
             } catch (org.json.JSONException e) { a.toast("Couldn’t save the shake."); }
         }));
         dialog.show();

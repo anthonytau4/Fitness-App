@@ -157,7 +157,7 @@ final class Wellness {
         int[] seconds = workoutDays(first, range);
         a.heading("Activity trends");
         LinearLayout selectors = a.panel(a.root, 0);
-        pair(selectors, a.button(selectors, (range == 7 ? "✓ " : "") + "7 days", () -> { range = 7; a.show(PAGE); }),
+        if(metric!=4)pair(selectors, a.button(selectors, (range == 7 ? "✓ " : "") + "7 days", () -> { range = 7; a.show(PAGE); }),
             a.button(selectors, (range == 28 ? "✓ " : "") + "28 days", () -> { range = 28; a.show(PAGE); }));
         android.widget.Spinner picker = a.soundSpinner();
         picker.setContentDescription("Choose a trend");
@@ -171,20 +171,24 @@ final class Wellness {
                 if (v.isAttachedToWindow() && a.page == PAGE && metric != pos) { metric = pos; a.show(PAGE); }
             }
         });
+        if(metric==4){
+            a.food.trend.render(a.root);
+            a.button(a.root,"Open protein log to edit entries",a.food::openProteinLog);
+            return;
+        }
         double[] values = new double[range]; int days = 0; double sum = 0;
         for (int i = 0; i < range; i++) {
             LocalDate d = first.plusDays(i);
-            JSONArray food = metric == 4 ? a.food.entries(d) : null;
             values[i] = switch (metric) {
                 case 0 -> p().contains("steps_" + d) ? p().getInt("steps_" + d, 0) : -1;
                 case 1 -> seconds[i] > 0 ? seconds[i] / 60.0 : -1;
                 case 2 -> water(d) > 0 ? water(d) : -1;
                 case 3 -> a.sleepCheck.has(d) ? a.sleepCheck.minutes(d) : -1;
-                default -> a.food.known(food, "protein") > 0 ? a.food.protein(food) : -1;
+                default -> -1;
             };
             if (values[i] >= 0) { days++; sum += values[i]; }
         }
-        int color = switch(metric) { case 1 -> a.PINK; case 2 -> WATER; case 3 -> a.LILAC; case 4 -> a.PEACH; default -> a.MINT; };
+        int color = switch(metric) { case 1 -> a.PINK; case 2 -> WATER; case 3 -> a.LILAC; default -> a.MINT; };
         LinearLayout chart = a.panel(a.root, 0xff645370);
         chart.addView(a.text(metrics[metric], 18, color));
         a.space(chart, 7);
