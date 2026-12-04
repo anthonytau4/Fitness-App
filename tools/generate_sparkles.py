@@ -40,3 +40,14 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for name, notes in CUES.items():
         encode(name, notes)
+    # A rounded, short tick, with no abrupt edges. Lower peak than the celebration cues.
+    length = round(.044 * RATE)
+    samples = []
+    for i in range(length):
+        t = i / RATE
+        env = min(1, t / .0035) * min(1, max(0, (.043 - t) / .009)) * math.exp(-t / .010)
+        samples.append(round(6200 * env * (.78 * math.sin(math.tau * 540 * t) +
+                                           .22 * math.sin(math.tau * 1030 * t))))
+    with wave.open(str(OUT / "sparkle_tap.wav"), "wb") as f:
+        f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        f.writeframes(struct.pack("<" + "h" * length, *samples))

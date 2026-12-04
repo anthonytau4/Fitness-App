@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.15 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.16 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Today and activity trends
 
@@ -12,7 +12,7 @@ The [Samsung Health NZ overview](https://www.samsung.com/nz/apps/samsung-health/
 
 ## Sparkle sounds
 
-Fitness plays three original, short in-app cues: a water drop on quick water logs, a workout chime on saving a session, and a brighter sparkle when you reach a goal (daily steps while Fitness is open, your water goal, a run/walk goal or a dance count target). The step sound is limited to once per day and doesn’t replay for steps counted while Fitness was closed. Use **Settings → Sparkle sounds** to preview or turn them off. Playback follows Android sound controls and skips Silent, Vibrate and Do Not Disturb; reminders and rest-timer notifications are unchanged. The bundled cues can be regenerated with `python3 tools/generate_sparkles.py`.
+Fitness plays three original, short in-app cues: a water drop on quick water logs, a workout chime on saving a session, and a brighter sparkle when you reach a goal (daily steps while Fitness is open, your water goal, a run/walk goal or a dance count target). The step sound is limited to once per day and doesn’t replay for steps counted while Fitness was closed. Use **Settings → Sparkle sounds** to preview or turn them off. Playback follows Android sound controls and skips Silent, Vibrate and Do Not Disturb; reminders and rest-timer notifications are unchanged. A much quieter, 44 ms tick plays on Fitness buttons, tabs and common form controls, not on scrolling or typing. The **Soft tap sounds** switch and preview are separate from the workout, water and goal sounds. The bundled cues can be regenerated with `python3 tools/generate_sparkles.py`.
 
 ## Walking nudges when step tracking is off
 

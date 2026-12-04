@@ -182,7 +182,7 @@ final class Wellness {
         LinearLayout selectors = a.panel(a.root, 0);
         pair(selectors, a.button(selectors, (range == 7 ? "✓ " : "") + "7 days", () -> { range = 7; a.show(PAGE); }),
             a.button(selectors, (range == 28 ? "✓ " : "") + "28 days", () -> { range = 28; a.show(PAGE); }));
-        android.widget.Spinner picker = new android.widget.Spinner(a);
+        android.widget.Spinner picker = a.soundSpinner();
         picker.setContentDescription("Choose a trend");
         picker.setMinimumHeight(a.dp(48));
         picker.setAdapter(new android.widget.ArrayAdapter<String>(a, android.R.layout.simple_spinner_dropdown_item, metrics));

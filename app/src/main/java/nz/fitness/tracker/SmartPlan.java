@@ -92,7 +92,7 @@ final class SmartPlan {
         TextView time=a.button(form,"Usual start · "+ScheduleBoard.hour(a,minute[0]),()->{});
         time.setOnClickListener(v->new TimePickerDialog(a,(picker,h,m)->{minute[0]=h*60+m;time.setText("Usual start · "+ScheduleBoard.hour(a,minute[0]));},
             minute[0]/60,minute[0]%60,android.text.format.DateFormat.is24HourFormat(a)).show());
-        Spinner focus=new Spinner(a);
+        Spinner focus=a.soundSpinner();
         focus.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,new String[]{"Balanced mix","More strength","More movement"}));
         focus.setSelection(p.getInt("smart_focus",0));focus.setContentDescription("Workout mix");form.addView(focus);
         a.space(form,6);form.addView(a.text("Available days",15,a.LILAC));
@@ -134,6 +134,6 @@ final class SmartPlan {
         a.button(a.root,"Back to schedule",()->a.show(1));
     }
     private static CheckBox box(MainActivity a,LinearLayout f,String label,boolean selected){
-        CheckBox b=new CheckBox(a);b.setText(label);b.setTextColor(a.WHITE);b.setChecked(selected);f.addView(b);return b;
+        CheckBox b=a.soundCheck();b.setText(label);b.setTextColor(a.WHITE);b.setChecked(selected);f.addView(b);return b;
     }
 }

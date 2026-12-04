@@ -62,8 +62,29 @@ public class MainActivity extends Activity {
   refreshSteps();
  }
  GradientDrawable bg(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
- LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);l.setOrientation(0);return l;}
- TextView text(String s,int size,int c){TextView t=new TextView(this);t.setText(s);t.setTextColor(c);t.setTextSize(size);t.setIncludeFontPadding(false);return t;}
+ void tapSound(View view,int effect,Runnable platform){
+  if(effect==SoundEffectConstants.CLICK){if(view.isSoundEffectsEnabled())sparkles.tap();}else platform.run();
+ }
+ LinearLayout soundLayout(){return new LinearLayout(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };}
+ LinearLayout col(){LinearLayout l=soundLayout();l.setOrientation(1);return l;}
+ LinearLayout row(){LinearLayout l=soundLayout();l.setGravity(Gravity.CENTER_VERTICAL);l.setOrientation(0);return l;}
+ TextView text(String s,int size,int c){TextView t=new TextView(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };t.setText(s);t.setTextColor(c);t.setTextSize(size);t.setIncludeFontPadding(false);return t;}
+ Switch soundSwitch(){return new Switch(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };}
+ CheckBox soundCheck(){return new CheckBox(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };}
+ RadioButton soundRadio(){return new RadioButton(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };}
+ Spinner soundSpinner(){return new Spinner(this){
+  @Override public void playSoundEffect(int id){tapSound(this,id,()->super.playSoundEffect(id));}
+ };}
  void space(LinearLayout l,int h){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(h)));}void label(String s){space(root,19);root.addView(text(s,15,MUTED));space(root,8);}void heading(String s){
   if(page!=0&&!pageHero){
    pageHero=true;
@@ -131,7 +152,7 @@ public class MainActivity extends Activity {
  if(result==RESULT_OK&&data!=null&&data.getData()!=null)ReminderSound.importTone(this,data.getData());return;}if(r==23){guided.cardio.importPhoto(result==RESULT_OK?data:null);return;}if(result!=RESULT_OK||data==null||data.getData()==null||(r!=21&&r!=22))return;try{android.net.Uri u=data.getData();BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;try(InputStream in=getContentResolver().openInputStream(u)){BitmapFactory.decodeStream(in,null,o);}int max=r==21?512:1200;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max*2)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b;try(InputStream in=getContentResolver().openInputStream(u)){b=BitmapFactory.decodeStream(in,null,o);}if(b==null)throw new IOException();File out=new File(getFilesDir(),r==21?"avatar.jpg":"progress_"+System.currentTimeMillis()+".jpg");try(FileOutputStream os=new FileOutputStream(out)){b.compress(Bitmap.CompressFormat.JPEG,88,os);}b.recycle();show(0);if(r==22)photos();}catch(Exception e){toast("Could not import this photo");}}
  void photos(){LinearLayout l=form();button(l,"Add progress photo",()->pick(22));File[] files=getFilesDir().listFiles((dir,n)->n.startsWith("progress_")&&n.endsWith(".jpg"));if(files!=null)for(File f:files){ImageView v=new ImageView(this);v.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));v.setScaleType(ImageView.ScaleType.FIT_CENTER);l.addView(v,new LinearLayout.LayoutParams(-1,dp(160)));button(l,"Delete this photo",()->{f.delete();v.setVisibility(View.GONE);toast("Photo deleted");});}new AlertDialog.Builder(this).setTitle("Private progress photos").setView(wrap(l)).setPositiveButton("Close",null).show();}
  void stamina(){LinearLayout l=form();l.addView(text("How much energy do you feel you have? 0 = exhausted, 10 = fully energised. This is not a medical measurement.",14,MUTED));EditText s=field(l,"Stamina (0–10)",p().contains("stamina")?""+p().getInt("stamina",0):"",true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Manual stamina").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int n=number(s,0,10);p().edit().putInt("stamina",n).apply();JSONObject j=new JSONObject();j.put("kind","Stamina");j.put("date",Store.day());j.put("stamina",n);Store.log(this,j);d.dismiss();show(0);}catch(Exception e){s.setError("Enter 0–10");}}));d.show();}
- void workout(String selected){LinearLayout l=form();Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));sp.setSelection(Arrays.asList(kinds).indexOf(selected)<0?0:Arrays.asList(kinds).indexOf(selected));l.addView(sp);EditText exercise=field(l,"Exercise / activity","",false),sets=field(l,"Sets (0 for non-strength)",selected.equals("Strength")?"3":"0",true),reps=field(l,"Reps per set (0 if not applicable)",selected.equals("Strength")?"8":"0",true),weight=field(l,"Load in kg (optional)","",false),mins=field(l,"Minutes","20",true),effort=field(l,"Effort 1–10","5",true);l.addView(text("Example strength entry: 3 sets × 8 reps. Adjust to your ability; stop for pain and rest as needed.",13,MUTED));AlertDialog d=new AlertDialog.Builder(this).setTitle("Log completed workout").setView(wrap(l)).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int a=number(sets,0,100),b=number(reps,0,1000),m=number(mins,1,1440),e=number(effort,1,10);String kind=(String)sp.getSelectedItem();if(kind.equals("Strength")&&(a==0||b==0))throw new IllegalArgumentException();JSONObject j=new JSONObject();j.put("kind",kind);j.put("date",Store.day());j.put("exercise",exercise.getText().toString());j.put("sets",a);j.put("reps",b);j.put("load",weight.getText().toString());j.put("minutes",m);j.put("effort",e);Store.log(this,j);d.dismiss();show(0);sparkles.play(Sparkles.WORKOUT);toast("Workout saved");}catch(Exception ex){toast("Check sets, reps, minutes and effort.");}}));d.show();}
+ void workout(String selected){LinearLayout l=form();Spinner sp=soundSpinner();sp.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));sp.setSelection(Arrays.asList(kinds).indexOf(selected)<0?0:Arrays.asList(kinds).indexOf(selected));l.addView(sp);EditText exercise=field(l,"Exercise / activity","",false),sets=field(l,"Sets (0 for non-strength)",selected.equals("Strength")?"3":"0",true),reps=field(l,"Reps per set (0 if not applicable)",selected.equals("Strength")?"8":"0",true),weight=field(l,"Load in kg (optional)","",false),mins=field(l,"Minutes","20",true),effort=field(l,"Effort 1–10","5",true);l.addView(text("Example strength entry: 3 sets × 8 reps. Adjust to your ability; stop for pain and rest as needed.",13,MUTED));AlertDialog d=new AlertDialog.Builder(this).setTitle("Log completed workout").setView(wrap(l)).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int a=number(sets,0,100),b=number(reps,0,1000),m=number(mins,1,1440),e=number(effort,1,10);String kind=(String)sp.getSelectedItem();if(kind.equals("Strength")&&(a==0||b==0))throw new IllegalArgumentException();JSONObject j=new JSONObject();j.put("kind",kind);j.put("date",Store.day());j.put("exercise",exercise.getText().toString());j.put("sets",a);j.put("reps",b);j.put("load",weight.getText().toString());j.put("minutes",m);j.put("effort",e);Store.log(this,j);d.dismiss();show(0);sparkles.play(Sparkles.WORKOUT);toast("Workout saved");}catch(Exception ex){toast("Check sets, reps, minutes and effort.");}}));d.show();}
  void history(){heading("Activity history");label("Last seven days");for(int i=0;i<7;i++){String date=LocalDate.now().minusDays(i).toString();LinearLayout l=panel(root,0);l.addView(text(date+"   •   "+p().getInt("steps_"+date,0)+" recorded steps",15,WHITE));}label("Workout log");JSONArray a=Store.logs(this);if(a.length()==0)root.addView(text("No workouts recorded yet.",15,MUTED));for(int i=a.length()-1;i>=0;i--){JSONObject j=a.optJSONObject(i);if(j==null)continue;LinearLayout l=panel(root,0);l.addView(text(j.optString("kind")+" • "+j.optString("date"),16,MINT));space(l,5);l.addView(text(j.optString("kind").equals("Stamina")?j.optInt("stamina")+"/10 self-reported":j.optString("exercise")+" • "+j.optInt("sets")+(j.has("records")?" sets / activities • ":" sets × ")+j.optInt("reps")+(j.has("records")?" total reps":" reps")+" • "+j.optInt("minutes")+" min"+(j.has("effort")?" • effort "+j.optInt("effort")+"/10":""),14,WHITE));
  if(j.optBoolean("walk_prompt")){
  l.removeViewAt(l.getChildCount()-1);l.addView(text(j.optInt("minutes")+" min walk · "+(j.optBoolean("estimated")?"~":"")+j.optInt("steps")+" steps",14,WHITE));
@@ -144,7 +165,7 @@ public class MainActivity extends Activity {
  l.addView(text(WorkoutSlot.danceFeedback(j.optInt("dances"),j.optInt("danceTarget")),13,MUTED));}
  if(j.has("exhaustion")){space(l,5);l.addView(text("Before workout: "+j.optInt("exhaustion")+"/10 exhaustion · "+
   (j.optInt("mode")==WorkoutReadiness.LIGHT?"Lighter":j.optInt("mode")==WorkoutReadiness.GENTLE?"Gentle":"Planned"),13,LILAC));}}}
- void toggle(LinearLayout l,String title,String key){Switch s=new Switch(this);s.setText(title);s.setTextColor(WHITE);s.setPadding(0,dp(8),0,dp(8));s.setChecked(p().getBoolean(key,true));l.addView(s);s.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(key,v).apply();Reminders.schedule(this);});}
+ void toggle(LinearLayout l,String title,String key){Switch s=soundSwitch();s.setText(title);s.setTextColor(WHITE);s.setPadding(0,dp(8),0,dp(8));s.setChecked(p().getBoolean(key,true));l.addView(s);s.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(key,v).apply();Reminders.schedule(this);});}
  int trainingGoal(){return TrainingCoach.goal(p().getInt("training_goal",0));}
  void coachCard(LinearLayout parent){
   int kind=trainingGoal();LinearLayout card=panel(parent,0xff645370);
@@ -239,7 +260,7 @@ public class MainActivity extends Activity {
   LinearLayout card=panel(root,0xff49645a);card.addView(text("Ignore vehicle-like motion",18,MINT));
   space(card,6);card.addView(text("Optional GPS speed helps separate faster travel from footsteps. It may miss slow cars or group fast cycling with vehicles. It cannot tell a road from a footpath.",14,MUTED));
   card.addView(text("Runs only while step tracking is on. It can use extra battery, and it never saves a route.",14,MUTED));
-  Switch filter=new Switch(this);filter.setText("Use travel filter");filter.setTextColor(WHITE);
+  Switch filter=soundSwitch();filter.setText("Use travel filter");filter.setTextColor(WHITE);
   filter.setChecked(p().getBoolean(TravelGpsService.PREF,false));card.addView(filter);
   filter.setOnCheckedChangeListener((b,v)->{
    p().edit().putBoolean(TravelGpsService.PREF,v).apply();
@@ -265,7 +286,7 @@ public class MainActivity extends Activity {
   LinearLayout walks=panel(root,0xff645370);
   walks.addView(text("Unlogged walks",18,LILAC));space(walks,5);
   walks.addView(text("After sustained footsteps outside an active workout, Fitness can ask “Add to stamina?” up to once a day. Nothing is logged unless you confirm.",14,MUTED));
-  Switch prompt=new Switch(this);prompt.setText("Prompt after an unlogged walk");prompt.setTextColor(WHITE);
+  Switch prompt=soundSwitch();prompt.setText("Prompt after an unlogged walk");prompt.setTextColor(WHITE);
   prompt.setChecked(p().getBoolean(WalkPrompt.ENABLED,true));walks.addView(prompt);
   prompt.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(WalkPrompt.ENABLED,v).apply();if(!v)WalkPrompt.clear(this);});
   button(root,"Back to Settings",()->show(3));
@@ -276,7 +297,7 @@ public class MainActivity extends Activity {
   if(!Notices.enabled(this,CheckIns.CHANNEL))button(root,"Allow check-in notifications",()->checkInTest(false));
   for(int kind=0;kind<CheckIns.KEYS.length;kind++){
    final int k=kind;String key=CheckIns.KEYS[k];LinearLayout l=panel(root,0);
-   Switch sw=new Switch(this);sw.setText(CheckIns.NAMES[k]);sw.setTextColor(WHITE);
+   Switch sw=soundSwitch();sw.setText(CheckIns.NAMES[k]);sw.setTextColor(WHITE);
    sw.setChecked(p().getBoolean(key,false));l.addView(sw);
    sw.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(key,v).apply();CheckIns.schedule(this);});
    if(k==0){

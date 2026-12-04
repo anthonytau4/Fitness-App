@@ -56,7 +56,7 @@ final class CardioSession {
         a.show(4);a.heading("Pick a goal");
         LinearLayout plan=a.panel(a.root,0xff49645a);
         RadioGroup choices=new RadioGroup(a);
-        RadioButton duration=new RadioButton(a),steps=new RadioButton(a);
+        RadioButton duration=a.soundRadio(),steps=a.soundRadio();
         duration.setId(View.generateViewId());steps.setId(View.generateViewId());
         duration.setText("Duration (minutes)");steps.setText("Step count");
         duration.setTextColor(a.WHITE);steps.setTextColor(a.WHITE);choices.addView(duration);choices.addView(steps);
@@ -79,7 +79,7 @@ final class CardioSession {
                 "An editable starting point, not a requirement.");
         });
         choices.check(duration.getId());
-        CheckBox gps=new CheckBox(a);gps.setText("Use precise GPS for speed and estimated distance");gps.setTextColor(a.WHITE);plan.addView(gps);
+        CheckBox gps=a.soundCheck();gps.setText("Use precise GPS for speed and estimated distance");gps.setTextColor(a.WHITE);plan.addView(gps);
         plan.addView(a.text("GPS is optional. No route is stored. Without GPS, Fitness shows steps per minute, not speed.",13,a.MUTED));
         a.button(plan,"Start "+(run?"run":"walk"),()->{
             boolean stepMode=choices.getCheckedRadioButtonId()==steps.getId();int goal;
@@ -137,11 +137,11 @@ final class CardioSession {
         RadioGroup report=new RadioGroup(a);
         String[] options={"Didn’t check","I could talk and sing","I could talk but not sing","Only a few words before a breath"};
         for(int i=0;i<options.length;i++){
-            RadioButton b=new RadioButton(a);b.setId(800+i);b.setText(options[i]);b.setTextColor(a.WHITE);
+            RadioButton b=a.soundRadio();b.setId(800+i);b.setText(options[i]);b.setTextColor(a.WHITE);
             report.addView(b);
         }
         report.check(800);form.addView(report);
-        CheckBox comfortable=new CheckBox(a);comfortable.setText("This goal felt comfortable to repeat");comfortable.setTextColor(a.WHITE);form.addView(comfortable);
+        CheckBox comfortable=a.soundCheck();comfortable.setText("This goal felt comfortable to repeat");comfortable.setTextColor(a.WHITE);form.addView(comfortable);
         new AlertDialog.Builder(a).setTitle("End workout?").setView(form)
           .setNegativeButton("Keep going",null).setPositiveButton("End & save",(d,w)->finish(j,report.getCheckedRadioButtonId()-800,comfortable.isChecked())).show();
     }

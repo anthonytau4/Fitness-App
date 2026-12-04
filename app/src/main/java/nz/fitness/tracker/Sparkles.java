@@ -10,13 +10,16 @@ import android.widget.Switch;
 
 final class Sparkles {
     static final int WATER = 0, WORKOUT = 1, GOAL = 2;
+    private static final int TAP = 3;
+    private static final String TAP_ENABLED = "tap_sounds";
     private static final String ENABLED = "sparkle_sounds";
     private final MainActivity app;
-    private final int[] ids = new int[3];
-    private final boolean[] loaded = new boolean[3];
+    private final int[] ids = new int[4];
+    private final boolean[] loaded = new boolean[4];
     private SoundPool pool;
     private long lastPlayed = -1000;
-    private int stream;
+    private int stream, tapStream;
+    private long lastTap = -1000, quietUntil;
     private int pending = -1;
     private long pendingUntil;
 
@@ -24,8 +27,10 @@ final class Sparkles {
 
     private boolean enabled() { return app.p().getBoolean(ENABLED, true); }
 
+    private boolean tapsEnabled() { return app.p().getBoolean(TAP_ENABLED, true); }
+
     void resume() {
-        if (pool != null || !enabled()) return;
+        if (pool != null || (!enabled() && !tapsEnabled())) return;
         try {
             pool = new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
                 new AudioAttributes.Builder()
@@ -45,6 +50,7 @@ final class Sparkles {
             ids[WATER] = pool.load(app, R.raw.sparkle_water, 1);
             ids[WORKOUT] = pool.load(app, R.raw.sparkle_workout, 1);
             ids[GOAL] = pool.load(app, R.raw.sparkle_goal, 1);
+            ids[TAP] = pool.load(app, R.raw.sparkle_tap, 1);
         } catch (RuntimeException e) { pause(); }
     }
 
@@ -54,7 +60,7 @@ final class Sparkles {
         if (old != null) old.release();
         java.util.Arrays.fill(loaded, false);
         java.util.Arrays.fill(ids, 0);
-        stream = 0;
+        stream = 0; tapStream = 0; quietUntil = 0;
     }
 
     private boolean audible() {
@@ -73,16 +79,28 @@ final class Sparkles {
             if (ids[cue] > 0) { pending = cue; pendingUntil = now + 300; }
             return;
         }
+        if (tapStream != 0) { pool.stop(tapStream); tapStream = 0; }
         if (stream != 0) pool.stop(stream);
         stream = pool.play(ids[cue], .70f, .70f, 1, 0, 1f);
-        if (stream != 0) lastPlayed = now;
+        if (stream != 0) {
+            lastPlayed = now;
+            quietUntil = now + (cue == WATER ? 275 : 550);
+        }
+    }
+
+    void tap() {
+        if (pool == null || !tapsEnabled() || !loaded[TAP]) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now < quietUntil || now - lastTap < 70 || !audible()) return;
+        tapStream = pool.play(ids[TAP], .29f, .29f, 0, 0, 1f);
+        if (tapStream != 0) lastTap = now;
     }
 
     void settings(LinearLayout parent) {
         LinearLayout card = app.panel(parent, 0xff645370);
         card.addView(app.text("Sparkle sounds", 17, app.LILAC));
-        Switch toggle = new Switch(app);
-        toggle.setText("In-app sounds");
+        Switch toggle = app.soundSwitch();
+        toggle.setText("Workout, water and goal sounds");
         toggle.setTextColor(app.WHITE);
         toggle.setMinHeight(app.dp(48));
         toggle.setChecked(enabled());
@@ -94,8 +112,28 @@ final class Sparkles {
         for (android.view.View button : new android.view.View[]{water, workout, goal}) button.setEnabled(enabled());
         toggle.setOnCheckedChangeListener((v, checked) -> {
             app.p().edit().putBoolean(ENABLED, checked).apply();
-            if (checked) resume(); else pause();
+            if (checked) resume();
+            else if (!tapsEnabled()) pause();
+            else if (pool != null && stream != 0) { pool.stop(stream); stream = 0; quietUntil = 0; }
             for (android.view.View button : new android.view.View[]{water, workout, goal}) button.setEnabled(checked);
+        });
+        app.space(card, 12);
+        Switch taps = app.soundSwitch();
+        taps.setText("Soft tap sounds"); taps.setTextColor(app.WHITE);
+        taps.setMinHeight(app.dp(48)); taps.setChecked(tapsEnabled()); card.addView(taps);
+        card.addView(app.text("Buttons, tabs and switches. No sound on scrolling or typing.", 14, app.MUTED));
+        android.view.View example = app.button(card, "Preview soft tap", () -> {
+            if (!audible()) app.toast("Turn off Silent, Vibrate or Do Not Disturb to hear the preview.");
+            else tap();
+        });
+        example.setSoundEffectsEnabled(false);
+        example.setEnabled(tapsEnabled());
+        taps.setOnCheckedChangeListener((v, checked) -> {
+            app.p().edit().putBoolean(TAP_ENABLED, checked).apply();
+            if (checked) resume();
+            else if (!enabled()) pause();
+            else if (pool != null && tapStream != 0) { pool.stop(tapStream); tapStream = 0; }
+            example.setEnabled(checked);
         });
     }
 

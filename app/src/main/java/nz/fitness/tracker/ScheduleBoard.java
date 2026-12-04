@@ -188,7 +188,7 @@ final class ScheduleBoard {
         final LocalDate[] date={day};final int[] start={minute};
         ArrayList<String> types=new ArrayList<>(Arrays.asList(WorkoutSlot.TYPES));
         if(existing!=null&&!types.contains(existing.title))types.add(existing.title);
-        Spinner type=new Spinner(a);
+        Spinner type=a.soundSpinner();
         ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,types);
         type.setAdapter(adapter);type.setContentDescription("Workout type");
         int initial=existing==null?3:types.indexOf(existing.title);type.setSelection(initial);
@@ -211,8 +211,8 @@ final class ScheduleBoard {
             }
             @Override public void onNothingSelected(AdapterView<?> parent){}
         });
-        CheckBox repeat=new CheckBox(a);repeat.setText("Repeat every week");repeat.setTextColor(a.WHITE);repeat.setChecked(existing!=null&&existing.weekly);form.addView(repeat);
-        CheckBox alert=new CheckBox(a);alert.setText("Remind me about this workout");alert.setTextColor(a.WHITE);alert.setChecked(existing==null||existing.alert);form.addView(alert);
+        CheckBox repeat=a.soundCheck();repeat.setText("Repeat every week");repeat.setTextColor(a.WHITE);repeat.setChecked(existing!=null&&existing.weekly);form.addView(repeat);
+        CheckBox alert=a.soundCheck();alert.setText("Remind me about this workout");alert.setTextColor(a.WHITE);alert.setChecked(existing==null||existing.alert);form.addView(alert);
         EditText notes=a.field(form,"Notes (optional)",existing==null?"":existing.notes,false);
         notes.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
         TextView error=a.text("",14,a.PINK);form.addView(error);
