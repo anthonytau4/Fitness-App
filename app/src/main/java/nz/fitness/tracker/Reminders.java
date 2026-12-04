@@ -78,7 +78,7 @@ public class Reminders extends BroadcastReceiver {
     }
     @Override public void onReceive(Context c,Intent i){
         String action=i.getAction();
-        if(TEST.equals(action)){testNow(c);return;}
+        if(TEST.equals(action)){testNow(c);SilentAlertSound.finishChime(this);return;}
         if(SKIP.equals(action)){
             for(WorkoutSlot slot:WorkoutCalendar.all(c))if(SmartWeek.automatic(slot)&&slot.id.equals(i.getStringExtra("id"))){
                 skipWorkout(c,slot);
@@ -103,6 +103,7 @@ public class Reminders extends BroadcastReceiver {
                             p.edit().putLong(key,start).apply();
                             if(phase.early)Notices.early(c,slot,date,start,now,false);
                             else Notices.workout(c,slot.title,false,SmartWeek.automatic(slot)?slot:null);
+                            SilentAlertSound.finishChime(this);
                             break;
                         }
                     }

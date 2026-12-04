@@ -45,6 +45,6 @@ final class WalkingNudgePreview {
                 .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_play,"Yeah bruh",close).build())
                 .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Nah cuh",close).build())
                 .build();
-        c.getSystemService(NotificationManager.class).notify(ID,card);
+        Notices.post(c,WalkingNudge.CHANNEL,ID,card);
     }
 }

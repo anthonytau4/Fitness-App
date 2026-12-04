@@ -10,9 +10,12 @@ public final class WalkingNudgeAction extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         String action=intent.getAction();
         if(WalkingNudgePreview.FIRE.equals(action)||WalkingNudgePreview.CLOSE.equals(action)){
-            WalkingNudgePreview.receive(context,intent);return;
+            WalkingNudgePreview.receive(context,intent);
+            if(WalkingNudgePreview.FIRE.equals(action))SilentAlertSound.finishChime(this);
+            return;
         }
         choose(context, action, intent.getLongExtra("token", 0));
+        SilentAlertSound.finishChime(this);
     }
 
     static void choose(Context context, String action, long token) {

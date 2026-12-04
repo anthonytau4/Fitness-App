@@ -6,5 +6,6 @@ public class RestAlarm extends BroadcastReceiver {
    JSONArray rows=j.optJSONArray("exercises");
    String next=rows==null?"":rows.optString(j.optInt("index"),"");
    Notices.sendBrief(c,Notices.WORKOUT_CHANNEL,811,AlertCopy.rest(next));
+   SilentAlertSound.finishChime(this);
   };}catch(Exception e){}}
 }

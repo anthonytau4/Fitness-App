@@ -176,7 +176,7 @@ final class WalkingNudge implements SensorEventListener {
                 .build();
         p.edit().putLong(ACTIVE, now).putLong(SENT, now).apply();
         TabAlerts.notice(context,ID,"Turn on step tracking?",text);
-        context.getSystemService(NotificationManager.class).notify(ID, n);
+        Notices.post(context,CHANNEL,ID,n);
     }
 
     private PendingIntent action(String action, int code, long now) {

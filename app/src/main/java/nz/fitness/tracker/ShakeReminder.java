@@ -28,5 +28,6 @@ public final class ShakeReminder extends BroadcastReceiver {
         if (!ACTION.equals(i.getAction()) || due <= 0 || due != Store.p(c).getLong("shake_due", 0) ||
                 elapsed < 0 || elapsed > 3_600_000L) return;
         Notices.sendBrief(c, CheckIns.CHANNEL, ID, AlertCopy.checkIn(3));
+        SilentAlertSound.finishChime(this);
     }
 }

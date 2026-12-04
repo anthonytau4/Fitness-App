@@ -21,10 +21,14 @@ final class Notices {
       .setStyle(new Notification.BigTextStyle().bigText(copy.body))
       .setContentIntent(action).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
  }
+ static void post(Context c,String channel,int id,Notification notice){
+  if(!enabled(c,channel))return;
+  c.getSystemService(NotificationManager.class).notify(id,notice);
+  SilentAlertSound.afterNotification(c,channel);
+ }
  static void sendBrief(Context c,String channel,int id,AlertCopy copy){
   TabAlerts.notice(c,id,copy);
-  channels(c);if(enabled(c,channel))c.getSystemService(NotificationManager.class).notify(id,
-      brief(c,channel,copy,open(c)).setCategory(Notification.CATEGORY_REMINDER).build());
+  channels(c);post(c,channel,id,brief(c,channel,copy,open(c)).setCategory(Notification.CATEGORY_REMINDER).build());
  }
  static void workout(Context c,String title,boolean test){workout(c,title,test,null);}
  static void workout(Context c,String title,boolean test,WorkoutSlot auto){
@@ -41,7 +45,7 @@ final class Notices {
   Notification.Builder b=brief(c,WORKOUT_CHANNEL,copy,start).setCategory(Notification.CATEGORY_REMINDER);
   if(hasRoutine)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_media_play,test?"Preview routine":"Start workout",start).build());
   if(auto!=null)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Skip today",Reminders.skipAction(c,auto)).build());
-  c.getSystemService(NotificationManager.class).notify(code,b.build());
+  post(c,WORKOUT_CHANNEL,code,b.build());
  }
  static void early(Context c,WorkoutSlot slot,java.time.LocalDate date,long start,long now,boolean test){
   channels(c);
@@ -60,7 +64,7 @@ final class Notices {
   Notification.Builder b=brief(c,WORKOUT_CHANNEL,copy,open).setCategory(Notification.CATEGORY_REMINDER);
   if(slot!=null&&SmartWeek.automatic(slot))b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,
       "Skip today",Reminders.skipAction(c,slot)).build());
-  c.getSystemService(NotificationManager.class).notify(id,b.build());
+  post(c,WORKOUT_CHANNEL,id,b.build());
  }
  static void walkPrompt(Context c,long at,int steps,int minutes,boolean approximate){
   channels(c);
@@ -73,7 +77,7 @@ final class Notices {
   if(!enabled(c,CheckIns.CHANNEL))return;
   Notification.Builder card=brief(c,CheckIns.CHANNEL,copy,tap).setCategory(Notification.CATEGORY_REMINDER);
   card.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_edit,"Review walk",tap).build());
-  c.getSystemService(NotificationManager.class).notify(WalkPrompt.NOTICE_ID,card.build());
+  post(c,CheckIns.CHANNEL,WalkPrompt.NOTICE_ID,card.build());
  }
- static void send(Context c,String channel,int id,String title,String message){channels(c);if(enabled(c,channel))c.getSystemService(NotificationManager.class).notify(id,make(c,channel,title,message,false));}
+ static void send(Context c,String channel,int id,String title,String message){channels(c);post(c,channel,id,make(c,channel,title,message,false));}
 }

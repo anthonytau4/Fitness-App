@@ -79,7 +79,7 @@ public final class CheckIns extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         int kind = i.getIntExtra("kind", -1);
         if (!(ACTION + kind).equals(i.getAction())) return;
-        if (kind == TEST) { testNow(c); return; }
+        if (kind == TEST) { testNow(c); SilentAlertSound.finishChime(this); return; }
         if (kind != MEAL && kind != WATER) return;
         SharedPreferences prefs = Store.p(c);
         ZonedDateTime now = ZonedDateTime.now();
@@ -90,6 +90,7 @@ public final class CheckIns extends BroadcastReceiver {
                 !Store.day().equals(prefs.getString(KEYS[kind] + "_last", ""))) {
             prefs.edit().putString(KEYS[kind] + "_last", Store.day()).apply();
             Notices.sendBrief(c, CHANNEL, 960 + kind, AlertCopy.checkIn(kind));
+            SilentAlertSound.finishChime(this);
         }
         schedule(c);
     }

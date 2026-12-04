@@ -10,6 +10,7 @@ OUT = Path(__file__).resolve().parents[1] / "app/src/main/res/raw"
 
 # onset, duration, MIDI note, gain, pitch glide in semitones
 CUES = {
+    "silent_alert": [(0, .15, 76, .61, 0), (.095, .21, 81, .46, 0)],
     "sparkle_water": [(0, .17, 76, .63, 2), (.082, .18, 83, .40, 0)],
     "sparkle_workout": [(0, .24, 69, .52, 0), (.082, .24, 76, .55, 0),
                         (.16, .25, 81, .49, 0), (.245, .28, 85, .32, 0)],
