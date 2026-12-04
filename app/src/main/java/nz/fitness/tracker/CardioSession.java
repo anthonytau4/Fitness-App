@@ -166,6 +166,7 @@ final class CardioSession {
         android.content.SharedPreferences.Editor edit=a.p().edit().remove("guided");
         CardioData.clear(a.p(),edit);edit.commit();
         Store.log(a,log);
+        a.sparkles.play(log.optBoolean("goalMet")?Sparkles.GOAL:Sparkles.WORKOUT);
         summary(log);
     }
     private static double average(JSONArray series){

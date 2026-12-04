@@ -134,7 +134,8 @@ final class Wellness {
         int old = water(today), total = WellnessMath.addCapped(old, amount, WATER_CAP);
         if (total == old) { a.toast("Daily log limit reached. You can edit the total in Trends."); return; }
         p().edit().putInt("water_ml_" + today, total).putLong("last_water_at", System.currentTimeMillis()).apply();
-        a.show(page); a.toast("Water logged · " + n(total) + " mL today");
+        a.show(page); a.sparkles.play(SparkleGoals.crossed(old,total,waterGoal())?Sparkles.GOAL:Sparkles.WATER);
+        a.toast("Water logged · " + n(total) + " mL today");
     }
     private void editWater(LocalDate d) {
         LinearLayout form = a.form();
