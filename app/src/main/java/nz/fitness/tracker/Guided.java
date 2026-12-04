@@ -42,7 +42,7 @@ final class Guided {
  }
  void begin(String title){
   if(active()){a.show(5);return;}
-  int t=type(title);if(t==9){a.toast("Rest day — no workout required.");return;}
+  int t=type(title);if(t==7){a.show(FitnessRoutes.FOCUS);return;}if(t==9){a.toast("Rest day — no workout required.");return;}
   preview(title,t,t<5?ROUTINES[t]:new String[]{TYPES[t]});
  }
  void preview(String title,int t,String[] ex){

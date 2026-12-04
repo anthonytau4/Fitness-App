@@ -52,7 +52,7 @@ final class WalkPrompt {
         form.addView(a.text("Your rating is yours to enter. Daily steps were already counted and won’t be added twice.",13,a.MUTED));
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Add to stamina?").setView(form)
             .setNegativeButton("Not now",null)
-            .setNeutralButton("Dismiss",(d,w)->{clear(a);if(a.page==0)a.show(0);})
+            .setNeutralButton("Dismiss",(d,w)->{clear(a);if(a.page==0||a.page==FitnessRoutes.HEALTH)a.show(a.page);})
             .setPositiveButton("Log walk",null).create();
         dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(w->{
             JSONObject now=current(a);
@@ -69,7 +69,7 @@ final class WalkPrompt {
                 if(value>=0){log.put("stamina",value);Store.p(a).edit().putInt("stamina",value).apply();}
                 Store.log(a,log);clear(a);dialog.dismiss();
                 a.toast("Walk logged. Your daily step total is unchanged.");
-                if(a.page==0||a.page==2)a.show(a.page);
+                if(a.page==0||a.page==2||a.page==FitnessRoutes.HEALTH)a.show(a.page);
             }catch(JSONException e){a.toast("Couldn’t save this walk.");}
         }));
         dialog.show();

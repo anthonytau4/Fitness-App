@@ -110,6 +110,7 @@ final class TabAlerts {
         dots[tab].setVisibility(count > 0 ? View.VISIBLE : View.INVISIBLE);
         label.setContentDescription(label.getText() + (count == 0 ? "" : ", " + count + (count == 1 ? " new alert" : " new alerts")));
     }
+    boolean hasUnread(int tab) { return TabAlertRules.tab(tab) && unread(live(a, tab)) > 0; }
     void refresh() {
         for (int i = 0; i < labels.length; i++) refreshBadge(i);
         render();

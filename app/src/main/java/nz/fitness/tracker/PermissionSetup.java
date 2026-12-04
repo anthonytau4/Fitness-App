@@ -13,7 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class PermissionSetup {
-    static final int PAGE=7;
+    static final int PAGE=FitnessRoutes.PERMISSIONS;
     static final String SEEN="permission_setup_seen_v10";
     private static final int RESPONSE=60;
     private static final String[] TITLE={"Notifications","Physical activity","Precise GPS","Exact reminders"};

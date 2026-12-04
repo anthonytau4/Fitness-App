@@ -2,7 +2,7 @@ package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
  final Sparkles sparkles=new Sparkles(this); final SparkleGoals sparkleGoals=new SparkleGoals();
- final int PEACH=0xffedc28f; final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
  public void onCreate(Bundle b){
   super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);
@@ -11,16 +11,16 @@ public class MainActivity extends Activity {
  }
  void finishStartup(){show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());}
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);permissions.save(b);}
- @Override public void onBackPressed(){if(permissions.visible())permissions.finish();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(drawer.close())return;if(permissions.visible())permissions.finish();else if(page!=FitnessRoutes.HOME)show(FitnessRoutes.back(page,detailFrom));else super.onBackPressed();}
  public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!permissions.visible())openWorkoutIntent(i);} void openWorkoutIntent(Intent i){if(i==null)return;
  long walk=i.getLongExtra("walk_prompt_at",0);i.removeExtra("walk_prompt_at");
  if(walk>0){show(0);WalkPrompt.review(this,walk);return;}int day=i.getIntExtra("workout_day",-1);String title=i.getStringExtra("workout_title");
  String scheduledDate=i.getStringExtra("workout_date");i.removeExtra("workout_date");
  if(scheduledDate!=null)try{board.openDay(LocalDate.parse(scheduledDate));show(1);return;}catch(java.time.DateTimeException ignored){}
  i.removeExtra("workout_day");i.removeExtra("workout_title");if(guided.active()){show(5);return;}
- if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();sparkles.resume();sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));resumedForTravel=true;WalkingNudge.armIfIdle(this);TravelGpsService.ifReady(this);p().registerOnSharedPreferenceChangeListener(stepChanges);tabAlerts.refresh();Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){sparkles.pause();resumedForTravel=false;permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
+ if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();sparkles.resume();sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));resumedForTravel=true;WalkingNudge.armIfIdle(this);TravelGpsService.ifReady(this);p().registerOnSharedPreferenceChangeListener(stepChanges);tabAlerts.refresh();drawer.refresh();Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){sparkles.pause();resumedForTravel=false;permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
  final SharedPreferences.OnSharedPreferenceChangeListener stepChanges=(prefs,key)->{
-  if(TabAlerts.key(key))tabAlerts.refresh();
+  if(TabAlerts.key(key)){tabAlerts.refresh();drawer.refresh();}
   if("goal".equals(key))sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));
   if(resumedForTravel&&("steps_"+Store.day()).equals(key)&&sparkleGoals.steps(Store.day(),Store.steps(this),Store.goal(this))){
    String date=Store.day();
@@ -32,9 +32,9 @@ public class MainActivity extends Activity {
   if(resumedForTravel&&"tracking".equals(key)&&prefs.getBoolean("tracking",false))TravelGpsService.ifReady(this);
   if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
  };
- final Runnable refresh=new Runnable(){public void run(){refreshSteps();shakes.refresh();board.tick();guided.cardio.refresh();handler.postDelayed(this,1000);}};
+ final Runnable refresh=new Runnable(){public void run(){refreshSteps();shakes.refresh();board.tick();guided.cardio.refresh();focusRoom.refresh();handler.postDelayed(this,1000);}};
  void refreshSteps(){
-  if(page!=0||trackingStatus==null)return;
+  if(page!=FitnessRoutes.HEALTH||trackingStatus==null)return;
   boolean running=TrackingService.running();
   if(running||p().contains("tracking_error")||(stepStartAt>=0&&SystemClock.elapsedRealtime()-stepStartAt>=5000))stepStartAt=-1;
   boolean starting=stepStartAt>=0;
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
  void space(LinearLayout l,int h){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(h)));}void label(String s){space(root,19);root.addView(text(s,15,MUTED));space(root,8);}void heading(String s){
   if(page!=0&&!pageHero){
    pageHero=true;
-   int color=page==6?PEACH:page==1||page==2?MINT:page==5?PINK:LILAC;
+   int color=page==6||page==FitnessRoutes.HEALTH?PEACH:page==1||page==2||page==FitnessRoutes.STAMINA?MINT:page==5||page==FitnessRoutes.STRENGTH?PINK:LILAC;
    String glyph=page==6?"•":page==1?"◷":page==2?"↟":page==5?"♥":"◉";
    LinearLayout card=panel(root,page==6?0xff6f5b50:page==1||page==2?0xff49645a:0xff645370);
    LinearLayout line=row(),left=col();
@@ -106,11 +106,11 @@ public class MainActivity extends Activity {
  LinearLayout panel(LinearLayout parent,int stroke){LinearLayout l=col();l.setPadding(dp(14),dp(14),dp(14),dp(14));l.setBackground(bg(PANEL,stroke,10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);parent.addView(l,lp);return l;}
  TextView button(LinearLayout parent,String s,Runnable action){TextView t=text(s,15,WHITE);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(14),dp(12),dp(14));t.setBackground(bg(0xff272228,0xff514651,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);parent.addView(t,lp);t.setOnClickListener(v->action.run());return t;}
  void nav(LinearLayout parent){
-  LinearLayout r=row();String[] names={"Fitness","Schedule","Food","History","Settings"};int[] pages={0,1,6,2,3};
-  for(int i=0;i<names.length;i++){
-   final int id=pages[i];boolean active=id==page||(id==0&&(page==4||page==5||page==Wellness.PAGE));
+  LinearLayout r=row();int[] pages=FitnessRoutes.QUICK_TABS;
+  for(int i=0;i<pages.length;i++){
+   final int id=pages[i];boolean active=id==page||(id==FitnessRoutes.HOME&&FitnessRoutes.fitnessArea(page));
    android.widget.FrameLayout slot=new android.widget.FrameLayout(this);
-   TextView label=text(names[i],12,active?MINT:MUTED);
+   TextView label=text(FitnessRoutes.title(id),12,active?MINT:MUTED);
    if(active){label.setBackground(bg(0xff1c2925,0xff49645a,12));label.setTypeface(null,Typeface.BOLD);}
    label.setGravity(Gravity.CENTER);label.setPadding(dp(1),dp(17),dp(1),dp(12));label.setMinHeight(dp(49));
    slot.addView(label,new android.widget.FrameLayout.LayoutParams(-1,-2));
@@ -122,19 +122,93 @@ public class MainActivity extends Activity {
   }
   parent.addView(r);
  }
- void show(int id){page=id;pageHero=false;tabAlerts.unmount();wellness.unmount();shakes.unmount();board.unmount();guided.h.removeCallbacks(guided.danceTick);trackingStatus=null;levelLabel=null;LinearLayout shell=col();shell.setBackgroundColor(BG);shell.setOnApplyWindowInsetsListener((v,in)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets x=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(x.left,x.top,x.right,x.bottom);}else v.setPadding(0,in.getSystemWindowInsetTop(),0,in.getSystemWindowInsetBottom());return in;});if(id==1){LinearLayout strip=col();strip.setPadding(dp(12),dp(6),dp(12),0);shell.addView(strip);tabAlerts.mount(strip,id);root=col();root.setPadding(dp(12),dp(6),dp(12),0);shell.addView(root,new LinearLayout.LayoutParams(-1,0,1));nav(shell);setContentView(shell);board.render();return;}
- ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=col();root.setPadding(dp(18),dp(18),dp(18),dp(18));scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));if(id!=PermissionSetup.PAGE)nav(shell);setContentView(shell);if(id==PermissionSetup.PAGE){permissions.render();return;}tabAlerts.mount(root,id);if(id==0)dashboard();if(id==2)history();if(id==3)settings();if(id==5)guided.render();if(id==6)food.render();if(id==Wellness.PAGE)wellness.trends();}
- void dashboard(){LinearLayout head=row();LinearLayout info=col();TextView name=text(p().getString("name","Your profile"),23,WHITE);name.setTypeface(null,Typeface.BOLD);info.addView(name);space(info,5);info.addView(text("Personal activity • Saved on device",13,MINT));head.addView(info,new LinearLayout.LayoutParams(0,-2,1));ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(bg(0xff3b303a,0xffc6a3e9,100));avatar.setClipToOutline(true);File f=new File(getFilesDir(),"avatar.jpg");if(f.exists())avatar.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));else avatar.setImageResource(android.R.drawable.ic_menu_myplaces);avatar.setContentDescription("Edit profile picture");head.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));avatar.setOnClickListener(v->profile());root.addView(head);space(root,14);wellness.today();walkingLevel();label("Fitness");button(root,"Train a machine  ›",()->guided.pickMachine());fitnessCard("Strength Workout","Strength",PINK,"♥");fitnessCard("Cardio Workout","Cardio",MINT,"ϟ");LinearLayout window=panel(root,0);window.setBackground(bg(0xff1c2925,0,8));WorkoutSlot upcoming=WorkoutCalendar.today(this);
- window.addView(text("Today’s schedule",15,MINT));space(window,8);
- window.addView(text(upcoming==null?"No more workouts booked today":upcoming.title+" · "+ScheduleBoard.hour(this,upcoming.minute),14,WHITE));
- if(guided.active())button(window,"Resume workout",()->show(5));
- else if(upcoming!=null)button(window,"Start "+upcoming.title,()->guided.begin(upcoming.title));
- button(window,"Open schedule",()->{board.openToday();show(1);});
- if(SmartPlan.enabled(this)&&upcoming==null){WorkoutCalendar.Occurrence next=WorkoutCalendar.next(this,java.time.ZonedDateTime.now(),false);
-  if(next!=null)window.addView(text("Next: "+next.item.title+" · "+next.day.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT,Locale.getDefault())+
-    " "+ScheduleBoard.hour(this,next.item.minute),14,MUTED));}
- button(window,SmartPlan.enabled(this)?"Smart Plan · On":"Set up Smart Plan",()->SmartPlan.settings(this));fitnessCard("Focus","Focus",LILAC,"◉");food.card(root);food.proteinCard(root,false);shakes.card(root);coachCard(root);label("Body & Nutrition");LinearLayout b=panel(root,0);b.addView(text("Stamina: "+(p().contains("stamina")?p().getInt("stamina",0)+"/10 (self-reported)":"Not recorded"),16,WHITE));button(b,"Record stamina",()->stamina());button(b,"Log a workout / line dancing",()->workout("Line dancing"));button(b,"Progress photos",()->photos());}
- void fitnessCard(String title,String kind,int color,String symbol){LinearLayout l=panel(root,kind.equals("Strength")?0xff81757d:0);LinearLayout r=row(),left=col();int n=Store.sessions(this,kind);if(kind.equals("Cardio"))n+=Store.sessions(this,"Line dancing");int level=Math.min(4,1+n/4);left.addView(text(title,17,color));space(left,6);left.addView(text("Level "+level+"/4 • "+n+" logged",14,WHITE));r.addView(left,new LinearLayout.LayoutParams(0,-2,1));r.addView(new Ring(color,level==4?1:(n%4)/4f,symbol),new LinearLayout.LayoutParams(dp(67),dp(67)));l.addView(r);l.setOnClickListener(v->{if(kind.equals("Strength"))guided.begin("Full body");else if(kind.equals("Cardio"))guided.begin("Walking / cardio");else guided.begin("Focus");});}
+ void show(int id){
+  if(id==FitnessRoutes.DETAIL&&page!=FitnessRoutes.DETAIL)detailFrom=page;
+  page=id;pageHero=false;tabAlerts.unmount();focusRoom.unmount();wellness.unmount();shakes.unmount();board.unmount();
+  guided.h.removeCallbacks(guided.danceTick);trackingStatus=null;levelLabel=null;
+  LinearLayout shell=col();shell.setBackgroundColor(BG);
+  FrameLayout frame=drawer.wrap(shell,id);
+  if(id!=PermissionSetup.PAGE)drawer.header(shell,id);
+  if(id==FitnessRoutes.SCHEDULE){
+   LinearLayout strip=col();strip.setPadding(dp(12),dp(6),dp(12),0);shell.addView(strip);tabAlerts.mount(strip,id);
+   root=col();root.setPadding(dp(12),dp(6),dp(12),0);shell.addView(root,new LinearLayout.LayoutParams(-1,0,1));
+   nav(shell);setContentView(frame);board.render();return;
+  }
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=col();root.setPadding(dp(18),dp(18),dp(18),dp(18));
+  scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  if(id!=PermissionSetup.PAGE)nav(shell);setContentView(frame);
+  if(id==PermissionSetup.PAGE){permissions.render();return;}
+  tabAlerts.mount(root,id);drawer.refresh();
+  switch(id){
+   case FitnessRoutes.HOME: dashboard();break;
+   case FitnessRoutes.HISTORY: history();break;
+   case FitnessRoutes.SETTINGS: settings();break;
+   case FitnessRoutes.WORKOUT: guided.render();break;
+   case FitnessRoutes.FOOD: food.render();break;
+   case FitnessRoutes.TRENDS: wellness.trends();break;
+   case FitnessRoutes.HEALTH: health();break;
+   case FitnessRoutes.STRENGTH: strength();break;
+   case FitnessRoutes.STAMINA: staminaSection();break;
+   case FitnessRoutes.FOCUS: focusRoom.render();break;
+  }
+ }
+ void sectionBackdrop(View view,int from,int to,int edge){
+  GradientDrawable background=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{from,to});
+  background.setCornerRadius(dp(18));background.setStroke(dp(1),edge);view.setBackground(background);
+ }
+ void dashboard(){
+  TextView heading=text("Pick your focus",28,WHITE);heading.setTypeface(null,Typeface.BOLD);root.addView(heading);
+  space(root,6);root.addView(text("Four ways to check in and train.",15,MUTED));space(root,16);
+  if(guided.active()){button(root,"Resume workout  ›",()->show(FitnessRoutes.WORKOUT));space(root,12);}
+  sectionCard(FitnessRoutes.HEALTH,"Steps, sleep, water and nutrition", "♥",PEACH,0xff392a29,0xff705146);
+  sectionCard(FitnessRoutes.STRENGTH,"Machine weights and guided workouts","↟",PINK,0xff392630,0xff754c60);
+  sectionCard(FitnessRoutes.STAMINA,"Walking, running and line dancing","ϟ",MINT,0xff223831,0xff486a5e);
+  sectionCard(FitnessRoutes.FOCUS,"Meditation and a quiet timer","◉",LILAC,0xff31283d,0xff655273);
+ }
+ void sectionCard(int id,String subtitle,String symbol,int color,int dark,int edge){
+  LinearLayout card=panel(root,0);sectionBackdrop(card,dark,0xff201a23,edge);
+  LinearLayout r=row(),words=col();
+  TextView title=text(FitnessRoutes.title(id),22,WHITE);title.setTypeface(null,Typeface.BOLD);words.addView(title);
+  space(words,6);words.addView(text(subtitle,14,MUTED));
+  Ring art=new Ring(color,0,symbol);art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+  LinearLayout.LayoutParams graphic=new LinearLayout.LayoutParams(dp(50),dp(50));graphic.setMarginEnd(dp(14));r.addView(art,graphic);
+  r.addView(words,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=text("›",26,color);
+  arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.addView(arrow);card.addView(r);
+  card.setFocusable(true);
+  card.setContentDescription(FitnessRoutes.title(id)+", "+subtitle);
+  card.setOnClickListener(v->show(id));
+ }
+ void health(){
+  heading("Health overview");wellness.today();walkingLevel();
+  label("Nutrition");food.card(root);food.proteinCard(root,false);shakes.card(root);
+ }
+ void strength(){
+  heading("Strength training");
+  LinearLayout plan=panel(root,0xff754c60);plan.addView(text("Choose your workout",18,PINK));
+  button(plan,"Train a machine  ›",guided::pickMachine);
+  for(int i=0;i<5;i++){
+   final String routine=Guided.TYPES[i];button(plan,routine,()->guided.begin(routine));
+  }
+  button(plan,"Edit machine weights",()->guided.setup(false));
+  coachCard(root);
+  button(root,"Log a completed strength workout",()->workout("Strength"));
+  button(root,"Open schedule",()->{board.openToday();show(FitnessRoutes.SCHEDULE);});
+ }
+ void staminaSection(){
+  heading("Stamina & movement");
+  LinearLayout train=panel(root,0xff486a5e);
+  train.addView(text("Choose how to move",18,MINT));
+  button(train,"Start a walk",()->guided.begin("Walk"));
+  button(train,"Start a run",()->guided.begin("Run"));
+  button(train,"Line dancing",()->guided.begin("Line dancing"));
+  button(train,"Mobility",()->guided.begin("Mobility"));
+  button(train,"Log a completed workout",()->workout("Line dancing"));
+  LinearLayout rating=panel(root,0xff655273);
+  rating.addView(text(p().contains("stamina")?"Your last check-in · "+p().getInt("stamina",0)+"/10":"How’s your energy today?",17,LILAC));
+  button(rating,"Record stamina",this::stamina);
+  button(root,"Step tracking and walking levels  ›",()->show(FitnessRoutes.HEALTH));
+  button(root,"Activity history  ›",()->show(FitnessRoutes.HISTORY));
+ }
  class Ring extends View{int color;float progress;String symbol;Paint paint=new Paint(3);Ring(int c,float p,String s){super(MainActivity.this);color=c;progress=p;symbol=s;setContentDescription("Progress "+Math.round(p*100)+" percent");}protected void onDraw(Canvas c){float x=getWidth()/2f,y=getHeight()/2f,rad=Math.min(x,y)-dp(5);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(6));paint.setColor(0xff383137);c.drawCircle(x,y,rad,paint);paint.setColor(color);c.drawArc(x-rad,y-rad,x+rad,y+rad,-90,progress*360,false,paint);paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(24));c.drawText(symbol,x,y-(paint.ascent()+paint.descent())/2,paint);}}
  void startTracking(){startTracking(false);}
  void startTracking(boolean boost){
@@ -168,7 +242,7 @@ public class MainActivity extends Activity {
  protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==ReminderSound.PICK_AUDIO){
  if(result==RESULT_OK&&data!=null&&data.getData()!=null)ReminderSound.importTone(this,data.getData());return;}if(r==23){guided.cardio.importPhoto(result==RESULT_OK?data:null);return;}if(result!=RESULT_OK||data==null||data.getData()==null||(r!=21&&r!=22))return;try{android.net.Uri u=data.getData();BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;try(InputStream in=getContentResolver().openInputStream(u)){BitmapFactory.decodeStream(in,null,o);}int max=r==21?512:1200;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max*2)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b;try(InputStream in=getContentResolver().openInputStream(u)){b=BitmapFactory.decodeStream(in,null,o);}if(b==null)throw new IOException();File out=new File(getFilesDir(),r==21?"avatar.jpg":"progress_"+System.currentTimeMillis()+".jpg");try(FileOutputStream os=new FileOutputStream(out)){b.compress(Bitmap.CompressFormat.JPEG,88,os);}b.recycle();show(0);if(r==22)photos();}catch(Exception e){toast("Could not import this photo");}}
  void photos(){LinearLayout l=form();button(l,"Add progress photo",()->pick(22));File[] files=getFilesDir().listFiles((dir,n)->n.startsWith("progress_")&&n.endsWith(".jpg"));if(files!=null)for(File f:files){ImageView v=new ImageView(this);v.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));v.setScaleType(ImageView.ScaleType.FIT_CENTER);l.addView(v,new LinearLayout.LayoutParams(-1,dp(160)));button(l,"Delete this photo",()->{f.delete();v.setVisibility(View.GONE);toast("Photo deleted");});}new AlertDialog.Builder(this).setTitle("Private progress photos").setView(wrap(l)).setPositiveButton("Close",null).show();}
- void stamina(){LinearLayout l=form();l.addView(text("How much energy do you feel you have? 0 = exhausted, 10 = fully energised. This is not a medical measurement.",14,MUTED));EditText s=field(l,"Stamina (0–10)",p().contains("stamina")?""+p().getInt("stamina",0):"",true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Manual stamina").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int n=number(s,0,10);p().edit().putInt("stamina",n).apply();JSONObject j=new JSONObject();j.put("kind","Stamina");j.put("date",Store.day());j.put("stamina",n);Store.log(this,j);d.dismiss();show(0);}catch(Exception e){s.setError("Enter 0–10");}}));d.show();}
+ void stamina(){LinearLayout l=form();l.addView(text("How much energy do you feel you have? 0 = exhausted, 10 = fully energised. This is not a medical measurement.",14,MUTED));EditText s=field(l,"Stamina (0–10)",p().contains("stamina")?""+p().getInt("stamina",0):"",true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Manual stamina").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int n=number(s,0,10);p().edit().putInt("stamina",n).apply();JSONObject j=new JSONObject();j.put("kind","Stamina");j.put("date",Store.day());j.put("stamina",n);Store.log(this,j);d.dismiss();show(FitnessRoutes.STAMINA);}catch(Exception e){s.setError("Enter 0–10");}}));d.show();}
  void workout(String selected){LinearLayout l=form();Spinner sp=soundSpinner();sp.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));sp.setSelection(Arrays.asList(kinds).indexOf(selected)<0?0:Arrays.asList(kinds).indexOf(selected));l.addView(sp);EditText exercise=field(l,"Exercise / activity","",false),sets=field(l,"Sets (0 for non-strength)",selected.equals("Strength")?"3":"0",true),reps=field(l,"Reps per set (0 if not applicable)",selected.equals("Strength")?"8":"0",true),weight=field(l,"Load in kg (optional)","",false),mins=field(l,"Minutes","20",true),effort=field(l,"Effort 1–10","5",true);l.addView(text("Example strength entry: 3 sets × 8 reps. Adjust to your ability; stop for pain and rest as needed.",13,MUTED));AlertDialog d=new AlertDialog.Builder(this).setTitle("Log completed workout").setView(wrap(l)).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int a=number(sets,0,100),b=number(reps,0,1000),m=number(mins,1,1440),e=number(effort,1,10);String kind=(String)sp.getSelectedItem();if(kind.equals("Strength")&&(a==0||b==0))throw new IllegalArgumentException();JSONObject j=new JSONObject();j.put("kind",kind);j.put("date",Store.day());j.put("exercise",exercise.getText().toString());j.put("sets",a);j.put("reps",b);j.put("load",weight.getText().toString());j.put("minutes",m);j.put("effort",e);Store.log(this,j);d.dismiss();show(0);sparkles.play(Sparkles.WORKOUT);toast("Workout saved");}catch(Exception ex){toast("Check sets, reps, minutes and effort.");}}));d.show();}
  void history(){heading("Activity history");label("Last seven days");for(int i=0;i<7;i++){String date=LocalDate.now().minusDays(i).toString();LinearLayout l=panel(root,0);l.addView(text(date+"   •   "+p().getInt("steps_"+date,0)+" recorded steps",15,WHITE));}label("Workout log");JSONArray a=Store.logs(this);if(a.length()==0)root.addView(text("No workouts recorded yet.",15,MUTED));for(int i=a.length()-1;i>=0;i--){JSONObject j=a.optJSONObject(i);if(j==null)continue;LinearLayout l=panel(root,0);l.addView(text(j.optString("kind")+" • "+j.optString("date"),16,MINT));space(l,5);l.addView(text(j.optString("kind").equals("Stamina")?j.optInt("stamina")+"/10 self-reported":j.optString("exercise")+" • "+j.optInt("sets")+(j.has("records")?" sets / activities • ":" sets × ")+j.optInt("reps")+(j.has("records")?" total reps":" reps")+" • "+j.optInt("minutes")+" min"+(j.has("effort")?" • effort "+j.optInt("effort")+"/10":""),14,WHITE));
  if(j.optBoolean("walk_prompt")){

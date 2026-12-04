@@ -1,12 +1,21 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.17 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.18 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+
+## The Fitness menu
+
+- **Health** groups daily rings, live steps, water, sleep, food and protein.
+- **Strength** puts guided routines, machine weights and manual logs together.
+- **Stamina** puts walking, running, line dancing, mobility and your own stamina check-ins together.
+- **Focus** offers a silent 2-, 5- or 10-minute meditation timer with pause and resume. Finished sessions are only added to History when you save them. It doesn’t rate mood or mental health.
+
+Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
 
 ## Today and activity trends
 
 The [Samsung Health NZ overview](https://www.samsung.com/nz/apps/samsung-health/) inspired the daily overview, quick trackers and multi-day reports. Fitness keeps its own dark pastel style, existing training tools and original notification copy. It does not connect to Samsung Health, read wearables or compute a medical or biometric score.
 
-- **Fitness → Daily activity** has live step, logged workout time and optional water goals. Workout time comes only from durations saved in the workout log; it is not an estimate of total daily activity. Change your own goals at any time.
+- **Fitness → Health → Daily activity** has live step, logged workout time and optional water goals. Workout time comes only from durations saved in the workout log; it is not an estimate of total daily activity. Change your own goals at any time.
 - **Quick log** adds 250 mL of water or a manual sleep duration. Sleep is assigned to the day you woke. History stays on the phone; no permission or account is added.
 - **View activity trends** shows 7- or 28-day charts for steps, workout time, water, sleep and protein. Browse each day, correct its water or sleep total, or open the full workout log. Average values use only recorded days; a missing record isn’t counted as a zero.
 
@@ -20,13 +29,13 @@ A small pink dot marks new alerts on the bottom tabs. Open the tab to clear its 
 
 ## Walking nudges when step tracking is off
 
-Turn on **Fitness → Walking nudge settings → Turn on walking nudges** and allow Physical activity and notifications. While step counting is off, a quiet Live activity notification lets you know Fitness is checking for sustained footsteps in the background. It uses a hardware step sensor, no GPS or accelerometer fallback, and saves no steps or route. A sustained walk of roughly 75 seconds or more can trigger **Turn on step tracking?** Expand the notification to find **Yeah bruh** (count from now on) or **Nah cuh** (snooze for eight hours). Unanswered prompts expire after ten minutes and are spaced at least four hours apart.
+Turn on **Menu → Walking nudge settings → Turn on walking nudges** and allow Physical activity and notifications. While step counting is off, a quiet Live activity notification lets you know Fitness is checking for sustained footsteps in the background. It uses a hardware step sensor, no GPS or accelerometer fallback, and saves no steps or route. A sustained walk of roughly 75 seconds or more can trigger **Turn on step tracking?** Expand the notification to find **Yeah bruh** (count from now on) or **Nah cuh** (snooze for eight hours). Unanswered prompts expire after ten minutes and are spaced at least four hours apart.
 
 The walking detector pauses while step counting runs and resumes when you tap Stop with nudges enabled. After a force-stop or reboot, open Fitness to re-arm nudges. Phones without a hardware step sensor cannot use this feature, and devices that pause non-wakeup sensors or stop background apps can delay or miss prompts. This is separate from **Add to stamina?**, which asks about a walk detected while step counting was already on.
 
 ## Live steps
 
-1. Open **Fitness → Daily activity → Start step tracking**.
+1. Open **Fitness → Health → Daily activity → Start step tracking**.
 2. Allow **Physical activity** on Android 10+. Allow notifications if you want the count and Stop button in the notification shade.
 3. Carry your phone as you walk. The ring refreshes for each event from Android’s step detector. If the phone only offers a step counter, the total updates in batches.
 4. Tap **Stop tracking** from the app or the notification to stop. The total is saved by date. The first cumulative reading establishes a baseline; there is no count for time before tracking started.
@@ -97,7 +106,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -111,6 +120,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.WellnessMathTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.SparkleGoalsTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.WalkNudgeMathTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.TabAlertRulesTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.FitnessRoutesTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

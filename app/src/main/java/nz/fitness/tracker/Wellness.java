@@ -17,7 +17,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class Wellness {
-    static final int PAGE = 7;
+    static final int PAGE = FitnessRoutes.TRENDS;
     private static final int WATER = 0xffadd8fa, TRACK = 0xff383137;
     private static final int WATER_CAP = 50000;
     private final MainActivity a;
@@ -81,8 +81,8 @@ final class Wellness {
         a.space(a.root, 4);
         LinearLayout quick = a.panel(a.root, 0);
         quick.addView(a.text("QUICK LOG", 12, a.LILAC));
-        pair(quick, a.button(quick, "+250 mL water", () -> addWater(250, 0)),
-             a.button(quick, "Log sleep", () -> editSleep(LocalDate.now(), 0)));
+        pair(quick, a.button(quick, "+250 mL water", () -> addWater(250, FitnessRoutes.HEALTH)),
+             a.button(quick, "Log sleep", () -> editSleep(LocalDate.now(), FitnessRoutes.HEALTH)));
         if (sleep(now) > 0) {
             a.space(quick, 8);
             quick.addView(a.text("Last night · " + duration(sleep(now)) + " reported", 14, a.MUTED));
@@ -121,7 +121,7 @@ final class Wellness {
             int wt = water.getText().toString().trim().isEmpty() ? 0 : checked(water, 1, WATER_CAP);
             if (st < 0 || mt < 0 || wt < 0) return;
             p().edit().putInt("goal", st).putInt("wellness_move_goal", mt).putInt("wellness_water_goal", wt).apply();
-            dialog.dismiss(); a.show(0);
+            dialog.dismiss(); a.show(FitnessRoutes.HEALTH);
         }));
         dialog.show();
     }
