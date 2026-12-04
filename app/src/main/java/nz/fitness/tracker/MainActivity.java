@@ -2,7 +2,7 @@ package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
  final Sparkles sparkles=new Sparkles(this); final SparkleGoals sparkleGoals=new SparkleGoals();
- final int PEACH=0xffedc28f; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge,nudgeStatus;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
  public void onCreate(Bundle b){
   super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);
@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
   if(resumedForTravel&&"tracking".equals(key)&&prefs.getBoolean("tracking",false))TravelGpsService.ifReady(this);
   if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
  };
- final Runnable refresh=new Runnable(){public void run(){refreshSteps();refreshLevel();shakes.refresh();board.tick();guided.cardio.refresh();focusRoom.refresh();home.refresh();handler.postDelayed(this,1000);}};
+ final Runnable refresh=new Runnable(){public void run(){refreshSteps();refreshLevel();shakes.refresh();board.tick();guided.cardio.refresh();focusRoom.refresh();home.refresh();refreshNudgeStatus();handler.postDelayed(this,1000);}};
  void refreshSteps(){
   if(page!=FitnessRoutes.HEALTH||trackingStatus==null)return;
   boolean running=TrackingService.running();
@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
  void show(int id){
   if(id==FitnessRoutes.DETAIL&&page!=FitnessRoutes.DETAIL)detailFrom=page;
   page=id;pageHero=false;tabAlerts.unmount();home.unmount();focusRoom.unmount();wellness.unmount();shakes.unmount();board.unmount();
-  guided.h.removeCallbacks(guided.danceTick);trackingStatus=null;levelLabel=null;
+  guided.h.removeCallbacks(guided.danceTick);trackingStatus=null;levelLabel=null;nudgeStatus=null;
   LinearLayout shell=col();shell.setBackgroundColor(BG);
   FrameLayout frame=drawer.wrap(shell,id);
   if(id!=PermissionSetup.PAGE)drawer.header(shell,id);
@@ -337,8 +337,38 @@ public class MainActivity extends Activity {
   p().edit().putBoolean(WalkingNudge.PREF,true).apply();
   WalkingNudge.armIfIdle(this);travelSettings();
  }
+ void refreshNudgeStatus(){
+  if(nudgeStatus==null)return;
+  String current=WalkingNudge.diagnostic(this);
+  if(!current.contentEquals(nudgeStatus.getText()))nudgeStatus.setText(current);
+ }
+ void testWalkingPrompt(boolean delayed){
+  if(!Notices.enabled(this,WalkingNudge.CHANNEL)){toast("Allow Walking nudges notifications in Android Settings first.");return;}
+  if(!delayed){WalkingNudgePreview.show(this);toast("Test sent. Check your notification shade.");return;}
+  boolean exact=WalkingNudgePreview.later(this);
+  toast(exact?"Test scheduled in 15 seconds. You can lock your phone now.":"Test requested. Android may deliver it later than 15 seconds.");
+ }
  void travelSettings(){
   show(4);heading("Travel & walking");
+  LinearLayout nudge=panel(root,0xff49645a);
+  nudge.addView(text("Walking nudges",18,MINT));space(nudge,5);
+  nudge.addView(text("While counting is off, your phone’s step sensor can spot a sustained walk and ask if you want to start. No steps from before you say yes are added. Android keeps a quiet Live activity notification visible while it listens.",14,MUTED));
+  WalkingNudge.channel(this);
+  space(nudge,8);nudgeStatus=text("",14,MINT);nudge.addView(nudgeStatus);refreshNudgeStatus();
+  if(p().getBoolean(WalkingNudge.PREF,false)){
+   button(nudge,"Retry walking nudges",()->{WalkingNudge.retry(this);refreshNudgeStatus();});
+   button(nudge,"Turn off walking nudges",()->{
+    p().edit().putBoolean(WalkingNudge.PREF,false).apply();WalkingNudge.clearPrompt(this);
+    if(!TrackingService.running())stopService(new Intent(this,TrackingService.class));
+    travelSettings();
+   });
+  }else button(nudge,"Turn on walking nudges",this::enableWalkingNudge);
+  if(!WalkingNudge.granted(this))button(nudge,"Allow Physical activity",this::enableWalkingNudge);
+  if(!Notices.enabled(this,WalkingNudge.CHANNEL)||!Notices.enabled(this,"tracking")){
+   button(nudge,"Open Android notification settings",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+  }
+  button(nudge,"Send test walking prompt",()->testWalkingPrompt(false));
+  button(nudge,"Test in 15 seconds (lock screen)",()->testWalkingPrompt(true));
   LinearLayout card=panel(root,0xff49645a);card.addView(text("Ignore vehicle-like motion",18,MINT));
   space(card,6);card.addView(text("Optional GPS speed helps separate faster travel from footsteps. It may miss slow cars or group fast cycling with vehicles. It cannot tell a road from a footpath.",14,MUTED));
   card.addView(text("Runs only while step tracking is on. It can use extra battery, and it never saves a route.",14,MUTED));
@@ -355,16 +385,6 @@ public class MainActivity extends Activity {
   card.addView(text(TravelGpsService.status(this),13,MUTED));
   if(filter.isChecked()&&!TravelGpsService.granted(this))button(card,"Allow precise GPS",()->
       requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},10));
-  LinearLayout nudge=panel(root,0xff49645a);
-  nudge.addView(text("Walking nudges",18,MINT));space(nudge,5);
-  nudge.addView(text("While counting is off, your phone’s step sensor can spot a sustained walk and ask if you want to start. No steps from before you say yes are added. Android keeps a quiet Live activity notification visible while it listens.",14,MUTED));
-  if(p().getBoolean(WalkingNudge.PREF,false)){
-   button(nudge,"Turn off walking nudges",()->{
-    p().edit().putBoolean(WalkingNudge.PREF,false).apply();WalkingNudge.clearPrompt(this);
-    if(!TrackingService.running())stopService(new Intent(this,TrackingService.class));
-    travelSettings();
-   });
-  }else button(nudge,"Turn on walking nudges",this::enableWalkingNudge);
   LinearLayout walks=panel(root,0xff645370);
   walks.addView(text("Unlogged walks",18,LILAC));space(walks,5);
   walks.addView(text("After sustained footsteps outside an active workout, Fitness can ask “Add to stamina?” up to once a day. Nothing is logged unless you confirm.",14,MUTED));

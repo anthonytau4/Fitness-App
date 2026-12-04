@@ -30,8 +30,8 @@ final class Wellness {
     Wellness(MainActivity activity) { a = activity; }
     private SharedPreferences p() { return a.p(); }
     int water(LocalDate d) { return p().getInt("water_ml_" + d, 0); }
-    private int moveGoal() { return p().getInt("wellness_move_goal", 20); }
-    private int waterGoal() { return p().getInt("wellness_water_goal", 0); }
+    int moveGoal() { return p().getInt("wellness_move_goal", 20); }
+    int waterGoal() { return p().getInt("wellness_water_goal", 0); }
     void unmount() { stepsText = null; rings = null; }
     private String n(long value) { return String.format(Locale.getDefault(), "%,d", value); }
     private String date(LocalDate d) {
@@ -56,9 +56,10 @@ final class Wellness {
         }
         return seconds;
     }
+    int workoutMinutes(LocalDate day){return workoutDays(day,1)[0]/60;}
     void today() {
         LocalDate now = LocalDate.now();
-        int minutes = workoutDays(now, 1)[0] / 60, ml = water(now), goal = waterGoal();
+        int minutes = workoutMinutes(now), ml = water(now), goal = waterGoal();
         LinearLayout card = a.panel(a.root, 0xff66516b);
         card.setBackground(a.bg(0xff211a24, 0xff66516b, 22));
         card.addView(a.text("TODAY  ·  " + date(now).toUpperCase(Locale.getDefault()), 12, a.LILAC));

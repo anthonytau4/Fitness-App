@@ -23,6 +23,8 @@ final class WalkingNudge implements SensorEventListener {
     static final String ACTIVE = "walk_nudge_active", SENT = "walk_nudge_sent", DECLINED = "walk_nudge_declined";
     static final int ID = 970;
     private static boolean watching;
+    private static long latestSignal;
+    private static boolean wakeUpSource;
     private final Context context;
     private final SensorManager sensors;
     private final WalkNudgeMath math = new WalkNudgeMath();
@@ -79,7 +81,7 @@ final class WalkingNudge implements SensorEventListener {
                     if (sensor != null && sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 0)) {
                         source = sensor;
                         session = new StepSession(type == Sensor.TYPE_STEP_DETECTOR, SystemClock.elapsedRealtimeNanos());
-                        watching = true; return true;
+                        watching = true; wakeUpSource=sensor.isWakeUpSensor(); latestSignal=0; return true;
                     }
                 } catch (SecurityException e) { return false; }
             }
@@ -89,8 +91,32 @@ final class WalkingNudge implements SensorEventListener {
 
     void close() {
         if (source != null) sensors.unregisterListener(this);
-        source = null; session = null; watching = false;
+        source = null; session = null; watching = false; latestSignal=0; wakeUpSource=false;
         math.clear(); lastCheck = 0; notificationsOk = false;
+    }
+
+    static String diagnostic(Context c){
+        SharedPreferences p=Store.p(c);
+        if(!supported(c))return "No hardware step sensor for walking nudges.";
+        if(!p.getBoolean(PREF,false))return "Off. Turn walking nudges on to try it.";
+        if(!granted(c))return "Blocked: Physical activity permission is off.";
+        if(!Notices.enabled(c,CHANNEL))return "Blocked: Walking nudges notifications are off.";
+        if(!Notices.enabled(c,"tracking"))return "Blocked: Live activity notifications are off.";
+        if(TrackingService.running())return "Paused: step tracking is already on. Stop counting to try a nudge.";
+        if(p.contains("guided"))return "Paused during an active workout.";
+        long now=System.currentTimeMillis();
+        long wait=WalkNudgeMath.waitMillis(now,p.getLong(SENT,0),p.getLong(DECLINED,0));
+        if(WalkNudgeMath.valid(now,p.getLong(ACTIVE,0),p.getLong(ACTIVE,0)))return "A walking prompt is waiting. Check your notifications or Fitness alerts.";
+        if(wait>0)return "Waiting before the next nudge · "+((wait+59_999)/60_000)+" min left.";
+        if(!watching)return "Not listening yet. Tap Retry walking nudges, then check for the quiet Live activity notice.";
+        boolean recent=latestSignal>0&&SystemClock.elapsedRealtime()-latestSignal<30_000L;
+        String line=recent?"Listening · recent step signals detected.":"Listening · waiting for steady steps.";
+        return wakeUpSource?line:line+" This sensor may report later when the screen is locked.";
+    }
+
+    static void retry(Context c){
+        Store.p(c).edit().remove(SENT).remove(DECLINED).apply();
+        clearPrompt(c);armIfIdle(c);
     }
 
     static void clearPrompt(Context c) {
@@ -122,6 +148,7 @@ final class WalkingNudge implements SensorEventListener {
             }
         }
         int amount = session.accept(event.timestamp, event.values[0]);
+        if(amount>0&&time-event.timestamp/1_000_000L<=35_000L)latestSignal=time;
         SharedPreferences p = Store.p(context);
         if (p.contains("guided")) { math.clear(); return; }
         long now = System.currentTimeMillis();

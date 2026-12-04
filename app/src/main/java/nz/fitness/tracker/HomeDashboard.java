@@ -24,18 +24,26 @@ final class HomeDashboard {
     private final MainActivity a;
     private static final int BLACK=0xff101011, WARM=0xff48453d, CREAM=0xfff4ecda, LINE=0xff4d4942;
     private SquircleArt.Glyph healthRing, staminaRing;
-    private TextView staminaLevel;
+    private TextView staminaLevel,score;
+    private int workoutMinutes;
+    private java.time.LocalDate scoreDay;
     private View staminaCard;
     private String staminaHeader, staminaBody;
 
     HomeDashboard(MainActivity a){this.a=a;}
-    void unmount(){healthRing=staminaRing=null;staminaLevel=null;staminaCard=null;staminaHeader=staminaBody=null;}
+    void unmount(){healthRing=staminaRing=null;staminaLevel=score=null;staminaCard=null;scoreDay=null;staminaHeader=staminaBody=null;}
     void render() {
         LinearLayout root=a.root;
         profile(root);
         a.space(root,11);
         TextView heading=a.text("Fitness",15,CREAM);
-        heading.setTypeface(null,Typeface.BOLD);root.addView(heading);a.space(root,7);
+        heading.setTypeface(null,Typeface.BOLD);
+        LinearLayout summary=a.row();summary.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        score=a.text("",14,a.PEACH);score.setGravity(Gravity.CENTER);score.setMinHeight(a.dp(48));
+        score.setPadding(a.dp(10),0,a.dp(10),0);score.setTypeface(null,Typeface.BOLD);
+        score.setBackground(a.bg(0xff353128,0xff5c5140,8));
+        score.setFocusable(true);score.setOnClickListener(v->scoreDetails());summary.addView(score);root.addView(summary);a.space(root,7);
+        scoreDay=java.time.LocalDate.now();workoutMinutes=a.wellness.workoutMinutes(scoreDay);
         JSONArray logs=Store.logs(a);
         String today=Store.day();
         Map<Integer,Integer> sessions=new HashMap<>();
@@ -161,6 +169,15 @@ final class HomeDashboard {
     }
 
     void refresh() {
+        if(score!=null){
+            java.time.LocalDate today=java.time.LocalDate.now();
+            if(!today.equals(scoreDay)){scoreDay=today;workoutMinutes=a.wellness.workoutMinutes(today);}
+            int value=DailyScore.calculate(Store.steps(a),Store.goal(a),workoutMinutes,a.wellness.moveGoal(),a.wellness.water(today),a.wellness.waterGoal());
+            String label="Overall "+value+"/100";
+            if(!label.contentEquals(score.getText())){
+                score.setText(label);score.setContentDescription("Overall score, "+value+" out of 100. Open score breakdown.");
+            }
+        }
         if(healthRing!=null)healthRing.progress(WellnessMath.progress(Store.steps(a),Store.goal(a)));
         if(staminaRing!=null){
             staminaRing.progress(walkLevel()/(float)Progression.MAX_LEVEL);
@@ -169,6 +186,22 @@ final class HomeDashboard {
                 staminaLevel.setText(expected);staminaCard.setContentDescription("Stamina, "+expected+". "+staminaHeader+" "+staminaBody+" "+HomeStatus.settings(FitnessRoutes.STAMINA));
             }
         }
+    }
+
+    private void scoreDetails() {
+        java.time.LocalDate day=java.time.LocalDate.now();
+        int steps=Store.steps(a),stepGoal=Store.goal(a),workout=a.wellness.workoutMinutes(day),move=a.wellness.moveGoal();
+        int water=a.wellness.water(day),goal=a.wellness.waterGoal();
+        LinearLayout form=a.form();
+        form.addView(a.text("Today’s goal progress",18,a.PEACH));a.space(form,8);
+        form.addView(a.text("Steps: "+steps+" / "+stepGoal+" ("+DailyScore.percent(steps,stepGoal)+"%)",15,a.WHITE));a.space(form,7);
+        form.addView(a.text("Logged workout: "+workout+" / "+move+" min ("+DailyScore.percent(workout,move)+"%)",15,a.WHITE));
+        if(goal>0){a.space(form,7);form.addView(a.text("Water logged: "+water+" / "+goal+" mL ("+DailyScore.percent(water,goal)+"%)",15,a.WHITE));}
+        a.space(form,10);
+        form.addView(a.text("The score averages the active goals, capped at 100% each. An unset water goal is left out. Sleep, food and rest are not graded, and this score doesn’t change your level.",14,a.MUTED));
+        new android.app.AlertDialog.Builder(a).setTitle("Overall score · "+DailyScore.calculate(steps,stepGoal,workout,move,water,goal)+"/100")
+                .setView(a.wrap(form)).setNegativeButton("Close",null)
+                .setPositiveButton("Open Health",(v,w)->a.show(FitnessRoutes.HEALTH)).show();
     }
 
     private static final class Clock extends View {
