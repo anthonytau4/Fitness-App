@@ -42,9 +42,10 @@ final class FoodLog {
   }
   a.button(summary,"Log a drink of water",()->{a.p().edit().putLong("last_water_at",System.currentTimeMillis()).apply();a.show(6);});
   a.button(summary,"Log a meal or snack",()->edit(date,-1));a.button(summary,target()>0?"Change calorie reference":"Set an optional calorie reference",this::reference);
+  a.shakes.card(a.root);
   for(int i=list.length()-1;i>=0;i--){
    JSONObject x=list.optJSONObject(i);if(x==null)continue;final int j=i;
-   LinearLayout row=a.panel(a.root,0);row.addView(a.text(x.optString("name","Food entry")+"  ·  "+amount(x.optInt("kcal")),16,a.WHITE));
+   LinearLayout row=a.panel(a.root,0);row.addView(a.text(describe(x),16,a.WHITE));
    a.button(row,"Edit entry",()->edit(date,j));
   }
   a.coachCard(a.root);
@@ -52,12 +53,17 @@ final class FoodLog {
   for(int i=1;i<=6;i++){LocalDate day=date.minusDays(i);JSONArray old=entries(day);LinearLayout row=a.panel(a.root,0);
    row.addView(a.text(day+"  ·  "+(old.length()==0?"Not logged":amount(total(old))),14,a.MUTED));
    for(int j=0;j<old.length();j++){JSONObject x=old.optJSONObject(j);if(x==null)continue;final int index=j;
-    a.button(row,x.optString("name","Food entry")+" · "+amount(x.optInt("kcal")),()->edit(day,index));
+    a.button(row,describe(x),()->edit(day,index));
    }
   }
  }
+ String describe(JSONObject x){
+  if(Shakes.isShake(x))return x.optString("name","Protein shake")+" · "+Shakes.grams(x.optDouble("protein",0))+" protein"+
+       (x.has("kcal")?" · "+amount(x.optInt("kcal")):"");
+  return x.optString("name","Food entry")+" · "+amount(x.optInt("kcal"));
+ }
  void edit(LocalDate date,int index){
-  JSONArray list=entries(date);JSONObject x=list.optJSONObject(index);LinearLayout content=a.form();
+  JSONArray list=entries(date);JSONObject x=list.optJSONObject(index);if(Shakes.isShake(x)){a.shakes.edit(date,index);return;}LinearLayout content=a.form();
   EditText name=a.field(content,"Meal or snack",x==null?"":x.optString("name"),false);
   EditText kcal=a.field(content,"Calories (kcal)",x==null?"":String.valueOf(x.optInt("kcal")),true);
   AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(index<0?"Add a food entry":"Edit food entry").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Save",null);
