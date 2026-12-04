@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.7 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.8 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Live steps
 
@@ -31,6 +31,14 @@ Open **Schedule** for an appointment-style day timeline with a local-time Now li
 
 Start a Dancing workout to open the live elapsed timer and dance tally. Use **+1 dance** as you go, or enter your final count after **End workout**. A personal target is optional; the summary shows how the count compares to your target, not a judgement of whether you exercised enough. Saved sessions appear in History.
 
+## Smart Plan, daily protein and live cardio
+
+Under **Schedule → Smart plan**, choose your available days, time, training mix, and workout-day target. Fitness fills open days in a rolling four-week calendar, uses local workout history and checked-in exhaustion as context, and keeps manual bookings. You can opt into start alerts with **Start workout** and **Skip today**. Editable auto blocks become manual blocks; skipped days are not filled again. The plan refreshes when the app opens, when training is logged, and through an Android background alarm subject to OS restrictions. Default starter blocks can optionally be replaced.
+
+**Food → Daily protein** totals entered grams across meals, snacks, and shakes, with a seven-day log and an optional target you choose. It does not prescribe intake or change workouts.
+
+**Run** or **Walk** asks about your usual frequency and session length, then offers a **duration** or **steps** goal. During the workout you'll see elapsed time, steps and cadence. Precise GPS is optional and provides live speed and sampled distance; it asks for location only when enabled. GPS gaps are not extrapolated and no route coordinates are saved. In History, open the workout to review speed and cadence charts or attach a local photo. The [CDC talk test](https://www.cdc.gov/physical-activity-basics/measuring/) informs optional effort feedback. Speed is not a medical judgement.
+
 ## Also included
 
 - Editable weekly workout schedule, machine weight setup, guided sets and rest timers.
@@ -45,11 +53,12 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.WorkoutSlotTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.SmartFitnessTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

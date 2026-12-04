@@ -4,8 +4,8 @@ final class Guided {
  static final String[] NAMES={"Bench press","Chest press","Incline press","Triceps pushdown","Lat pulldown","Seated row","Biceps curl","Hammer curl","Leg press","Leg extension","Leg curl","Calf raise","Shoulder press","Lateral raise","Cable crunch","Squat","Dumbbell row","Hip thrust","Pec deck","Cable fly","Romanian deadlift","Rear delt fly","Assisted pull-up","Triceps extension","Glute kickback","Abductor machine"};
  static final String[] TYPES={"Chest & triceps","Back & biceps","Legs & core","Shoulders & arms","Full body","Walking / cardio","Line dancing","Focus","Mobility","Rest"};
  static final String[][] ROUTINES={{"Bench press","Chest press","Triceps pushdown"},{"Lat pulldown","Seated row","Biceps curl"},{"Leg press","Leg curl","Leg extension","Calf raise","Cable crunch"},{"Shoulder press","Lateral raise","Biceps curl","Triceps extension"},{"Leg press","Chest press","Seated row"}};
- final MainActivity a; TextView timer; Handler h=new Handler(Looper.getMainLooper());
- Guided(MainActivity a){this.a=a;}
+ final MainActivity a; final CardioSession cardio; TextView timer; Handler h=new Handler(Looper.getMainLooper());
+ Guided(MainActivity a){this.a=a;this.cardio=new CardioSession(this);}
  android.content.SharedPreferences p(){return a.p();}
  JSONObject state(){try{return new JSONObject(p().getString("guided","{}"));}catch(Exception e){return new JSONObject();}}
  void save(JSONObject j){p().edit().putString("guided",j.toString()).commit();}
@@ -107,6 +107,8 @@ final class Guided {
   a.button(a.root,"Back to plan",()->preview(title,t,ex));
  }
  void startSession(String title,int t,String[] ex,int goal,JSONObject targets,int fatigue,boolean uncomfortable,int mode){
+  SmartPlan.recordCheckIn(a,fatigue);
+  if(t==5){cardio.setup(title,fatigue,mode);return;}
   JSONObject j=new JSONObject(), adjusted=new JSONObject();
   int base=TrainingCoach.reps(goal);
   for(String n:ex)set(adjusted,n,WorkoutReadiness.reps(targets.optInt(n,base),mode));
@@ -137,7 +139,7 @@ final class Guided {
   edit.apply();
  }
  String current(JSONObject j){return j.optJSONArray("exercises").optString(j.optInt("index"));}
- void render(){h.removeCallbacks(tick);h.removeCallbacks(activityTick);h.removeCallbacks(danceTick);timer=null;JSONObject j=state();if(!j.has("routine")){a.button(a.root,"Start today's workout",()->begin(Store.plan(a,java.time.LocalDate.now().getDayOfWeek().getValue()-1)));return;}a.heading(j.optString("routine"));if(j.optInt("type")==6){renderDance(j);return;}JSONArray ex=j.optJSONArray("exercises");int ix=j.optInt("index"),s=j.optInt("set"),t=j.optInt("type");if(ix>=ex.length()){summary(j,true);return;}String n=current(j);LinearLayout sessionCard=a.panel(a.root,0xff645370);
+ void render(){h.removeCallbacks(tick);h.removeCallbacks(activityTick);h.removeCallbacks(danceTick);timer=null;JSONObject j=state();if(!j.has("routine")){a.button(a.root,"Start today's workout",()->begin(Store.plan(a,java.time.LocalDate.now().getDayOfWeek().getValue()-1)));return;}a.heading(j.optString("routine"));if(j.optBoolean("cardio_v8")){cardio.render(j);return;}if(j.optInt("type")==6){renderDance(j);return;}JSONArray ex=j.optJSONArray("exercises");int ix=j.optInt("index"),s=j.optInt("set"),t=j.optInt("type");if(ix>=ex.length()){summary(j,true);return;}String n=current(j);LinearLayout sessionCard=a.panel(a.root,0xff645370);
  a.root.addView(a.text("Exercise "+(ix+1)+" of "+ex.length(),14,a.MUTED));
  if(j.has("exhaustion"))sessionCard.addView(a.text("Started at "+j.optInt("exhaustion")+"/10 exhaustion · "+
   (j.optInt("mode")==WorkoutReadiness.LIGHT?"Lighter session":j.optInt("mode")==WorkoutReadiness.GENTLE?"Gentle mobility":"Planned session"),14,a.LILAC));long end=j.optLong("rest");if(end>System.currentTimeMillis()){a.heading("Rest time");timer=a.text("",48,a.MINT);a.root.addView(timer);a.root.addView(a.text("Up next: "+n+" · set "+(s+1),17,a.WHITE));a.button(a.root,"+ 15 seconds",()->adjust(15));a.button(a.root,"+ 30 seconds",()->adjust(30));a.button(a.root,"− 15 seconds",()->adjust(-15));a.button(a.root,"Skip rest",()->adjust(-99999));h.post(tick);}else{if(end>0){set(j,"rest",0);save(j);}a.heading(n);if(t<5){sessionCard.addView(a.text("SET "+(s+1)+" OF "+j.optInt("setsPerExercise",2),17,a.PINK));int base=j.optInt("targetReps",10);JSONObject targets=j.optJSONObject("machineTargets");

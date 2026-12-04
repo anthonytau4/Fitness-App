@@ -230,6 +230,8 @@ public class TrackingService extends Service implements SensorEventListener {
         boolean goalHit = today && prefs.getBoolean("milestones", true) &&
                 previous < goal && count >= goal && !prefs.getBoolean("hit_" + day, false);
         SharedPreferences.Editor edit = prefs.edit().putInt(key, count);
+        CardioData.creditSteps(this, prefs, edit, delta, event.timestamp,
+                event.sensor.getType() == Sensor.TYPE_STEP_COUNTER);
         int dailyXP = Progression.xpForDay(count);
         String xpKey = "walk_xp_" + day;
         int credited = prefs.contains(xpKey) ? prefs.getInt(xpKey, 0) : Progression.xpForDay(previous);

@@ -18,11 +18,47 @@ final class FoodLog {
  void store(LocalDate date,JSONArray entries){if(entries.length()==0)a.p().edit().remove(key(date)).apply();else a.p().edit().putString(key(date),entries.toString()).apply();}
  int total(JSONArray logs){long n=0;for(int i=0;i<logs.length();i++){JSONObject x=logs.optJSONObject(i);if(x!=null)n+=Math.max(0,x.optInt("kcal"));}return (int)Math.min(n,Integer.MAX_VALUE);}
  String amount(int n){return String.format(Locale.getDefault(),"%,d kcal",n);}
+ double proteinTarget(){return Double.longBitsToDouble(a.p().getLong("food_protein_target",0));}
+ int known(JSONArray rows,String key){int n=0;for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null&&x.has(key))n++;}return n;}
+ double protein(JSONArray rows){
+  double total=0;
+  for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null)total+=Math.max(0,x.optDouble("protein",0));}
+  return total;
+ }
+ void proteinCard(LinearLayout host,boolean detailed){
+  JSONArray list=entries(LocalDate.now());double amount=protein(list),goal=proteinTarget();
+  LinearLayout panel=a.panel(host,0xff49645a),row=a.row(),left=a.col();
+  left.addView(a.text("Daily protein",17,a.MINT));a.space(left,6);
+  left.addView(a.text(known(list,"protein")==0?"Nothing logged today":Shakes.grams(amount)+" logged today",17,a.WHITE));
+  a.space(left,6);left.addView(a.text(goal>0?"Your target: "+Shakes.grams(goal):"Meals, snacks and shakes",13,a.MUTED));
+  row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+  MainActivity.Ring ring=a.new Ring(a.MINT,ProteinMath.progress(amount,goal),"P");
+  ring.setContentDescription(goal>0?Shakes.grams(amount)+" of "+Shakes.grams(goal)+" logged":Shakes.grams(amount)+" logged");
+  row.addView(ring,new LinearLayout.LayoutParams(a.dp(66),a.dp(66)));panel.addView(row);
+  if(detailed){
+   a.button(panel,"Log protein from a meal or snack",()->edit(LocalDate.now(),-1));
+   a.button(panel,goal>0?"Edit my protein target":"Set an optional protein target",this::proteinReference);
+  }else a.button(panel,"Open protein log",()->a.show(6));
+ }
+ void proteinReference(){
+  LinearLayout form=a.form();
+  form.addView(a.text("Enter a daily target you already use. Fitness doesn’t prescribe how much protein to eat.",14,a.MUTED));
+  double previous=proteinTarget();EditText field=a.field(form,"Daily protein grams",previous>0?String.valueOf(previous):"",true);field.setInputType(8194);
+  AlertDialog dialog=new AlertDialog.Builder(a).setTitle("My protein target").setView(form)
+    .setNeutralButton("Clear target",(d,w)->{a.p().edit().remove("food_protein_target").apply();a.show(6);})
+    .setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+  dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(w->{
+   try{double goal=ProteinMath.grams(field.getText().toString(),true);if(goal<=0)throw new IllegalArgumentException();
+    a.p().edit().putLong("food_protein_target",Double.doubleToLongBits(goal)).apply();dialog.dismiss();a.show(6);
+   }catch(IllegalArgumentException ex){field.setError("Enter a positive number of grams.");}
+  }));
+  dialog.show();
+ }
  void card(LinearLayout host){
   JSONArray list=entries(LocalDate.now());int n=total(list),ref=target();
   LinearLayout panel=a.panel(host,0xff6f5b50),row=a.row(),left=a.col();
   left.addView(a.text("Food log",17,a.PEACH));a.space(left,6);
-  left.addView(a.text(list.length()>0?amount(n)+" logged today":"Nothing logged today",16,a.WHITE));
+  left.addView(a.text(known(list,"kcal")>0?amount(n)+" logged today":"No calories entered today",16,a.WHITE));
   a.space(left,6);left.addView(a.text(ref>0?"Reference: "+amount(ref):"No calorie reference set",13,a.MUTED));
   row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
   MainActivity.Ring ring=a.new Ring(a.PEACH,ref>0?Math.min(1f,n/(float)ref):0,"•");
@@ -34,7 +70,8 @@ final class FoodLog {
   a.heading("Food & training");
   a.root.addView(a.text("Your log stays on this device. It never changes your reps.",14,a.MUTED));a.space(a.root,15);
   LocalDate date=LocalDate.now();JSONArray list=entries(date);int n=total(list);
-  LinearLayout summary=a.panel(a.root,0);summary.addView(a.text("Today · "+amount(n),23,a.PEACH));a.space(summary,8);summary.addView(a.text(TrainingCoach.energy(n,list.length(),target()),15,a.WHITE));
+  proteinCard(a.root,true);
+  LinearLayout summary=a.panel(a.root,0);summary.addView(a.text(known(list,"kcal")>0?"Today · "+amount(n):"Today · no calories entered",23,a.PEACH));a.space(summary,8);summary.addView(a.text(known(list,"kcal")>0?TrainingCoach.energy(n,known(list,"kcal"),target()):"Add calories if you know them.",15,a.WHITE));
   long watered=a.p().getLong("last_water_at",0);
   if(watered>0&&java.time.Instant.ofEpochMilli(watered).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(date)){
    summary.addView(a.text("Water logged at "+java.time.Instant.ofEpochMilli(watered).atZone(java.time.ZoneId.systemDefault())
@@ -49,9 +86,10 @@ final class FoodLog {
    a.button(row,"Edit entry",()->edit(date,j));
   }
   a.coachCard(a.root);
-  a.label("Previous 6 days");
+  a.label("Previous 6 days · food & protein");
   for(int i=1;i<=6;i++){LocalDate day=date.minusDays(i);JSONArray old=entries(day);LinearLayout row=a.panel(a.root,0);
-   row.addView(a.text(day+"  ·  "+(old.length()==0?"Not logged":amount(total(old))),14,a.MUTED));
+   row.addView(a.text(day+"  ·  "+(known(old,"kcal")==0?"No calories entered":amount(total(old))),14,a.MUTED));
+   row.addView(a.text(known(old,"protein")==0?"No protein entered":Shakes.grams(protein(old))+" protein",14,a.MINT));
    for(int j=0;j<old.length();j++){JSONObject x=old.optJSONObject(j);if(x==null)continue;final int index=j;
     a.button(row,describe(x),()->edit(day,index));
    }
@@ -60,18 +98,23 @@ final class FoodLog {
  String describe(JSONObject x){
   if(Shakes.isShake(x))return x.optString("name","Protein shake")+" · "+Shakes.grams(x.optDouble("protein",0))+" protein"+
        (x.has("kcal")?" · "+amount(x.optInt("kcal")):"");
-  return x.optString("name","Food entry")+" · "+amount(x.optInt("kcal"));
+  return x.optString("name","Food entry")+(x.has("protein")?" · "+Shakes.grams(x.optDouble("protein",0))+" protein":"")+(x.has("kcal")?" · "+amount(x.optInt("kcal")):"");
  }
  void edit(LocalDate date,int index){
   JSONArray list=entries(date);JSONObject x=list.optJSONObject(index);if(Shakes.isShake(x)){a.shakes.edit(date,index);return;}LinearLayout content=a.form();
   EditText name=a.field(content,"Meal or snack",x==null?"":x.optString("name"),false);
-  EditText kcal=a.field(content,"Calories (kcal)",x==null?"":String.valueOf(x.optInt("kcal")),true);
+  EditText kcal=a.field(content,"Calories (kcal, optional)",x==null||!x.has("kcal")?"":String.valueOf(x.optInt("kcal")),true);
+  EditText grams=a.field(content,"Protein grams (optional)",x==null||!x.has("protein")?"":String.valueOf(x.optDouble("protein")),true);
+  grams.setInputType(8194);
   AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(index<0?"Add a food entry":"Edit food entry").setView(content).setNegativeButton("Cancel",null).setPositiveButton("Save",null);
   if(index>=0)b.setNeutralButton("Delete",(dialog,which)->{list.remove(index);store(date,list);a.show(6);});
   AlertDialog dlg=b.create();dlg.setOnShowListener(v->dlg.getButton(-1).setOnClickListener(w->{
-   int c;try{c=a.number(kcal,0,10000);}catch(Exception ex){kcal.setError("Enter a whole number from 0 to 10000");return;}
+   int c=-1;double g=-1;
+   if(!kcal.getText().toString().trim().isEmpty())try{c=a.number(kcal,0,10000);}catch(Exception ex){kcal.setError("Enter whole calories or leave blank.");return;}
+   if(!grams.getText().toString().trim().isEmpty())try{g=ProteinMath.grams(grams.getText().toString(),false);}catch(Exception ex){grams.setError("Enter protein grams or leave blank.");return;}
+   if(c<0&&g<0){grams.setError("Enter calories or protein to log this entry.");return;}
    String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Enter a meal or snack name");return;}
-   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));next.put("kcal",c);next.put("logged_at",x==null&&date.equals(LocalDate.now())?System.currentTimeMillis():x==null?0:x.optLong("logged_at",0));if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(6);}catch(Exception ex){a.toast("Could not save this entry");}
+   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));if(c>=0)next.put("kcal",c);if(g>=0)next.put("protein",g);next.put("logged_at",x==null&&date.equals(LocalDate.now())?System.currentTimeMillis():x==null?0:x.optLong("logged_at",0));if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(6);}catch(Exception ex){a.toast("Could not save this entry");}
   }));dlg.show();
  }
  void reference(){

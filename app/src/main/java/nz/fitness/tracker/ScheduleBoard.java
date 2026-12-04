@@ -20,11 +20,12 @@ final class ScheduleBoard {
     private ScrollView scroll;
     private LocalDate clockDay;
     private int ruler;
+    private String calendarVersion;
     private float scale;
     private final int[] colors={0xffefb3c6,0xffc6a3e9,0xffedc28f,0xffa9e8d3,0xffa7cdf7,0xffc9dd9e,0xfff5b8e2};
     ScheduleBoard(MainActivity activity){a=activity;}
     void openToday(){selected=LocalDate.now();}
-    void unmount(){clock=null;nowLine=null;scroll=null;}
+    void unmount(){clock=null;nowLine=null;scroll=null;calendarVersion=null;}
     static String hour(Context c,int minute){
         if(minute==1440)return android.text.format.DateFormat.is24HourFormat(c)?"24:00":"12:00 AM";
         LocalTime time=LocalTime.of(minute/60,minute%60);
@@ -39,6 +40,7 @@ final class ScheduleBoard {
     void render(){
         unmount();a.root.removeAllViews();
         List<WorkoutSlot> all=WorkoutCalendar.all(a);
+        calendarVersion=a.p().getString("fitness_calendar_v1","");
         LinearLayout nav=a.row();
         tap(nav,"‹",a.MINT,0.65f,()->{selected=selected.minusWeeks(1);render();}).setContentDescription("Previous week");
         tap(nav,selected.format(DateTimeFormatter.ofPattern("MMM yyyy",Locale.getDefault()))+" ▾",a.WHITE,2f,this::jump);
@@ -65,7 +67,11 @@ final class ScheduleBoard {
         strip.addView(left,new LinearLayout.LayoutParams(0,-2,1));
         TextView add=a.text("+ Workout",14,a.WHITE);add.setPadding(a.dp(12),a.dp(11),a.dp(12),a.dp(11));
         add.setBackground(a.bg(0xff293933,0xff49645a,12));add.setOnClickListener(v->edit(null,selected,defaultMinute(selected)));
-        strip.addView(add);a.space(a.root,9);a.root.addView(strip);a.space(a.root,9);
+        TextView smart=a.text(SmartPlan.enabled(a)?"Auto on":"Smart plan",12,a.LILAC);
+        smart.setPadding(a.dp(8),a.dp(11),a.dp(8),a.dp(11));smart.setBackground(a.bg(0xff2b2431,0xff645370,10));
+        smart.setOnClickListener(v->SmartPlan.settings(a));smart.setContentDescription("Smart Plan settings");
+        LinearLayout.LayoutParams smartPad=new LinearLayout.LayoutParams(-2,-2);smartPad.rightMargin=a.dp(6);
+        strip.addView(smart,smartPad);strip.addView(add);a.space(a.root,9);a.root.addView(strip);a.space(a.root,9);
         scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(true);
         a.root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(agenda)makeAgenda(all);
@@ -139,7 +145,7 @@ final class ScheduleBoard {
             for(WorkoutSlot item:rows){
                 int color=colors[WorkoutSlot.category(item.title)];LinearLayout card=a.panel(list,color);
                 card.addView(a.text(item.title,17,color));a.space(card,6);
-                card.addView(a.text(hour(a,item.minute)+" – "+hour(a,item.minute+item.duration)+(item.weekly?" · Weekly":""),14,a.WHITE));
+                card.addView(a.text(hour(a,item.minute)+" – "+hour(a,item.minute+item.duration)+(SmartWeek.automatic(item)?" · Auto":item.weekly?" · Weekly":""),14,a.WHITE));
                 card.setOnClickListener(v->details(item,day));
                 card.setContentDescription(item.title+" at "+hour(a,item.minute));
             }
@@ -147,6 +153,7 @@ final class ScheduleBoard {
     }
     void tick(){
         if(clock==null||a.page!=1)return;
+        if(!Objects.equals(calendarVersion,a.p().getString("fitness_calendar_v1",""))){render();return;}
         LocalDateTime local=LocalDateTime.now();
         clockDay=local.toLocalDate();
         int minute=local.getHour()*60+local.getMinute();
@@ -169,7 +176,7 @@ final class ScheduleBoard {
     private void details(WorkoutSlot item,LocalDate day){
         new AlertDialog.Builder(a).setTitle(item.title)
             .setMessage(shortDate(day)+" · "+hour(a,item.minute)+"–"+hour(a,item.minute+item.duration)+
-                "\n"+(item.weekly?"Repeats every week":"One-time workout")+
+                "\n"+(SmartWeek.automatic(item)?"Automatically planned":item.weekly?"Repeats every week":"One-time workout")+
                 (item.alert?" · Reminder on":"")+(item.notes.isEmpty()?"":"\n\n"+item.notes))
             .setPositiveButton("Start workout",(dialog,w)->a.guided.begin(item.title))
             .setNeutralButton(item.weekly?"Edit series":"Edit",(dialog,w)->edit(item,item.date,item.minute))
@@ -211,21 +218,22 @@ final class ScheduleBoard {
         AlertDialog.Builder builder=new AlertDialog.Builder(a)
                 .setTitle(existing==null?"Add workout":existing.weekly?"Edit weekly series":"Edit workout")
                 .setView(a.wrap(form)).setPositiveButton("Save",null).setNegativeButton("Cancel",null);
-        if(existing!=null)builder.setNeutralButton(existing.weekly?"Delete series":"Delete",(dialog,w)->confirmDelete(existing));
+        if(existing!=null)builder.setNeutralButton(SmartWeek.automatic(existing)?"Skip workout":existing.weekly?"Delete series":"Delete",(dialog,w)->confirmDelete(existing));
         AlertDialog dialog=builder.create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
             try{
-                WorkoutSlot candidate=new WorkoutSlot(existing==null?UUID.randomUUID().toString():existing.id,
+                WorkoutSlot candidate=new WorkoutSlot(existing==null||SmartWeek.automatic(existing)?UUID.randomUUID().toString():existing.id,
                     (String)type.getSelectedItem(),date[0],start[0],a.number(duration,5,720),
                     repeat.isChecked(),alert.isChecked(),notes.getText().toString().trim());
                 if(ZoneId.systemDefault().getRules().getValidOffsets(date[0].atStartOfDay().plusMinutes(start[0])).isEmpty()){
                     error.setText("That start time is skipped by a clock change. Pick another time.");return;
                 }
                 List<WorkoutSlot> rows=WorkoutCalendar.all(a);
-                for(WorkoutSlot other:rows)if(candidate.overlaps(other)){
+                for(WorkoutSlot other:rows)if((existing==null||!other.id.equals(existing.id))&&candidate.overlaps(other)){
                     error.setText("Overlaps "+other.title+" at "+hour(a,other.minute)+". Pick another time.");return;
                 }
-                rows.removeIf(x->x.id.equals(candidate.id));
+                if(existing!=null&&SmartWeek.automatic(existing))SmartPlan.skip(a,existing.date);
+                rows.removeIf(x->x.id.equals(candidate.id)||(existing!=null&&x.id.equals(existing.id)));
                 rows.add(candidate);WorkoutCalendar.save(a,rows);Reminders.schedule(a);
                 selected=date[0];dialog.dismiss();render();
             }catch(IllegalArgumentException e){
@@ -235,6 +243,12 @@ final class ScheduleBoard {
         dialog.show();
     }
     private void confirmDelete(WorkoutSlot item){
+        if(SmartWeek.automatic(item)){
+            new AlertDialog.Builder(a).setTitle("Skip this automatic workout?")
+                .setMessage("Smart Plan won’t put another workout on this date.")
+                .setNegativeButton("Keep it",null).setPositiveButton("Skip",(d,w)->{Reminders.skipWorkout(a,item);render();}).show();
+            return;
+        }
         new AlertDialog.Builder(a).setTitle(item.weekly?"Delete this weekly series?":"Delete this workout?")
             .setMessage(item.title).setNegativeButton("Keep it",null).setPositiveButton("Delete",(d,w)->{
                 List<WorkoutSlot> rows=WorkoutCalendar.all(a);rows.removeIf(x->x.id.equals(item.id));
