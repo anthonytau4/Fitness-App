@@ -153,7 +153,8 @@ public class MainActivity extends Activity {
   }
  }
  void sectionBackdrop(View view,int from,int to,int edge){
-  view.setBackground(SquircleArt.tile(dp(22),from,to,edge,false));
+  GradientDrawable background=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{from,to});
+  background.setCornerRadius(dp(18));background.setStroke(dp(1),edge);view.setBackground(background);
  }
  void dashboard(){
   TextView heading=text("Pick your focus",28,WHITE);heading.setTypeface(null,Typeface.BOLD);root.addView(heading);
@@ -165,7 +166,7 @@ public class MainActivity extends Activity {
   sectionCard(FitnessRoutes.FOCUS,"Meditation and a quiet timer",LILAC,0xff31283d,0xff655273);
  }
  void sectionCard(int id,String subtitle,int color,int dark,int edge){
-  LinearLayout card=panel(root,0);card.setBackground(SquircleArt.tile(dp(25),dark,0xff211a25,edge,true));
+  LinearLayout card=panel(root,0);sectionBackdrop(card,dark,0xff201a23,edge);
   LinearLayout r=row(),words=col();
   TextView title=text(FitnessRoutes.title(id),22,WHITE);title.setTypeface(null,Typeface.BOLD);words.addView(title);
   space(words,6);words.addView(text(subtitle,14,MUTED));

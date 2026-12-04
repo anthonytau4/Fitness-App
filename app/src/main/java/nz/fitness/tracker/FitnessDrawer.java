@@ -44,7 +44,7 @@ final class FitnessDrawer {
         trigger=new MenuButton();
         trigger.setContentDescription("Open navigation menu");
         trigger.setFocusable(true);
-        trigger.setBackground(SquircleArt.tile(a.dp(16),0xff392c40,0xff251f2b,0xff584661,true));
+        trigger.setBackground(a.bg(0xff29232c,0xff4d4054,14));
         trigger.setOnClickListener(v->open());
         bar.addView(trigger,new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
         LinearLayout label=a.col();label.setPadding(a.dp(13),0,0,0);
