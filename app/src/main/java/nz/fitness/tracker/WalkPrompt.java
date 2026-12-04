@@ -37,6 +37,7 @@ final class WalkPrompt {
     }
     static void clear(Context c){
         Store.p(c).edit().remove(KEY).apply();
+        TabAlerts.removeNotice(c,NOTICE_ID);
         c.getSystemService(NotificationManager.class).cancel(NOTICE_ID);
     }
     static void review(MainActivity a,long id){

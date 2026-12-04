@@ -95,6 +95,7 @@ final class WalkingNudge implements SensorEventListener {
 
     static void clearPrompt(Context c) {
         Store.p(c).edit().remove(ACTIVE).apply();
+        TabAlerts.removeNotice(c,ID);
         c.getSystemService(NotificationManager.class).cancel(ID);
     }
 
@@ -147,6 +148,7 @@ final class WalkingNudge implements SensorEventListener {
                 .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "Nah cuh", no).build())
                 .build();
         p.edit().putLong(ACTIVE, now).putLong(SENT, now).apply();
+        TabAlerts.notice(context,ID,"Turn on step tracking?",text);
         context.getSystemService(NotificationManager.class).notify(ID, n);
     }
 

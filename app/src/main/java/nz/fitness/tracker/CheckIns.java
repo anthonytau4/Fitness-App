@@ -71,8 +71,7 @@ public final class CheckIns extends BroadcastReceiver {
         if (hour < 8 || hour >= 21 || !prefs.getBoolean(KEYS[MOVE], false) ||
                 lastMovement <= 0 || lastMotionSample <= 0 || elapsed - lastMotionSample > 30_000L ||
                 elapsed - lastMovement < idleMinutes(prefs) * MINUTE ||
-                now.toLocalDate().toString().equals(prefs.getString("last_movement_nudge", "")) ||
-                !Notices.enabled(c, CHANNEL)) return;
+                now.toLocalDate().toString().equals(prefs.getString("last_movement_nudge", ""))) return;
         prefs.edit().putString("last_movement_nudge", now.toLocalDate().toString()).apply();
         Notices.sendBrief(c, CHANNEL, 960, AlertCopy.checkIn(MOVE));
     }
@@ -88,7 +87,7 @@ public final class CheckIns extends BroadcastReceiver {
                 .atZone(now.getZone());
         long lag = java.time.Duration.between(due, now).toMinutes();
         if (prefs.getBoolean(KEYS[kind], false) && lag >= 0 && lag <= 180 && !loggedRecently(prefs, kind, now.toInstant().toEpochMilli()) &&
-                !Store.day().equals(prefs.getString(KEYS[kind] + "_last", "")) && Notices.enabled(c, CHANNEL)) {
+                !Store.day().equals(prefs.getString(KEYS[kind] + "_last", ""))) {
             prefs.edit().putString(KEYS[kind] + "_last", Store.day()).apply();
             Notices.sendBrief(c, CHANNEL, 960 + kind, AlertCopy.checkIn(kind));
         }

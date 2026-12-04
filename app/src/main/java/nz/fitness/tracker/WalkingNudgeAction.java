@@ -8,13 +8,17 @@ import android.content.SharedPreferences;
 /** Only the two immutable notification actions can reach this receiver. */
 public final class WalkingNudgeAction extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        choose(context, intent.getAction(), intent.getLongExtra("token", 0));
+    }
+
+    static void choose(Context context, String action, long token) {
         SharedPreferences p = Store.p(context);
         long now = System.currentTimeMillis();
-        if (!WalkNudgeMath.valid(now, intent.getLongExtra("token", 0), p.getLong(WalkingNudge.ACTIVE, 0))) return;
-        if (WalkingNudge.NO.equals(intent.getAction())) {
+        if (!WalkNudgeMath.valid(now, token, p.getLong(WalkingNudge.ACTIVE, 0))) return;
+        if (WalkingNudge.NO.equals(action)) {
             p.edit().putLong(WalkingNudge.DECLINED, now).apply();
             WalkingNudge.clearPrompt(context);
-        } else if (WalkingNudge.YES.equals(intent.getAction()) && WalkingNudge.allowed(context)) {
+        } else if (WalkingNudge.YES.equals(action) && WalkingNudge.allowed(context)) {
             WalkingNudge.clearPrompt(context);
             if (TrackingService.running()) return;
             try { context.startForegroundService(new Intent(context, TrackingService.class)); }
