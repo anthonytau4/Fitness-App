@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
   TextView heading=text("Pick your focus",28,WHITE);heading.setTypeface(null,Typeface.BOLD);root.addView(heading);
   space(root,6);root.addView(text("Four ways to check in and train.",15,MUTED));space(root,16);
   if(guided.active()){button(root,"Resume workout  ›",()->show(FitnessRoutes.WORKOUT));space(root,12);}
-  sectionCard(FitnessRoutes.HEALTH,"Steps, sleep, water and nutrition",PEACH,0xff392a29,0xff705146);
+  sectionCard(FitnessRoutes.HEALTH,"Steps, sleep, water and nutrition",MINT,0xff252a27,0xff52685b);
   sectionCard(FitnessRoutes.STRENGTH,"Machine weights and guided workouts",PINK,0xff392630,0xff754c60);
   sectionCard(FitnessRoutes.STAMINA,"Walking, running and line dancing",MINT,0xff223831,0xff486a5e);
   sectionCard(FitnessRoutes.FOCUS,"Meditation and a quiet timer",LILAC,0xff31283d,0xff655273);
@@ -168,14 +168,25 @@ public class MainActivity extends Activity {
  void sectionCard(int id,String subtitle,int color,int dark,int edge){
   LinearLayout card=panel(root,0);sectionBackdrop(card,dark,0xff201a23,edge);
   LinearLayout r=row(),words=col();
-  TextView title=text(FitnessRoutes.title(id),22,WHITE);title.setTypeface(null,Typeface.BOLD);words.addView(title);
-  space(words,6);words.addView(text(subtitle,14,MUTED));
-  View art=SquircleArt.icon(this,id,color);
-  LinearLayout.LayoutParams graphic=new LinearLayout.LayoutParams(dp(50),dp(50));graphic.setMarginEnd(dp(14));r.addView(art,graphic);
-  r.addView(words,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=text("›",26,color);
-  arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.addView(arrow);card.addView(r);
+  TextView title=text(FitnessRoutes.title(id),21,color);title.setTypeface(null,Typeface.BOLD);words.addView(title);
+  String tier="";float progress=0;
+  if(id==FitnessRoutes.HEALTH){
+   progress=WellnessMath.progress(Store.steps(this),Store.goal(this));
+  }else if(id==FitnessRoutes.STAMINA){
+   int level=Progression.level(p().getInt("walk_xp",0));
+   tier="Level "+level+"/"+Progression.MAX_LEVEL;progress=level/(float)Progression.MAX_LEVEL;
+  }else{
+   int level=Math.min(4,1+Store.sessions(this,id==FitnessRoutes.STRENGTH?"Strength":"Focus")/4);
+   tier="Level "+level+"/4";progress=level/4f;
+  }
+  if(!tier.isEmpty()){space(words,4);words.addView(text(tier,13,WHITE));}
+  space(words,5);words.addView(text(subtitle,13,MUTED));
+  r.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+  View art=SquircleArt.icon(this,id,color,progress);
+  LinearLayout.LayoutParams graphic=new LinearLayout.LayoutParams(dp(55),dp(55));graphic.setMarginStart(dp(10));r.addView(art,graphic);
+  card.addView(r);
   card.setFocusable(true);
-  card.setContentDescription(FitnessRoutes.title(id)+", "+subtitle);
+  card.setContentDescription(FitnessRoutes.title(id)+(tier.isEmpty()?"":", "+tier)+", "+subtitle);
   card.setOnClickListener(v->show(id));
  }
  void health(){

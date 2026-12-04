@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.20 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.21 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
@@ -9,7 +9,7 @@
 - **Stamina** puts walking, running, line dancing, mobility and your own stamina check-ins together.
 - **Focus** offers a silent 2-, 5- or 10-minute meditation timer with pause and resume. Finished sessions are only added to History when you save them. It doesn’t rate mood or mental health.
 
-The four sections keep their original card and icon outlines, with individually drawn pastel symbols. Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
+The four sections keep their card and ring outlines, with a pulse for Health, heart for Strength, lightning for Stamina and eye for Focus. The glowing arcs reflect the displayed level or the daily step goal. Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
 
 ## Today and activity trends
 
