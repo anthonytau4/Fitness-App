@@ -1,7 +1,7 @@
 package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
- final int PEACH=0xffedc28f; final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView live,trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring stepRing,levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView live,trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring stepRing,levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
  public void onCreate(Bundle b){
   super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);
@@ -11,12 +11,15 @@ public class MainActivity extends Activity {
  void finishStartup(){show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());}
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);permissions.save(b);}
  @Override public void onBackPressed(){if(permissions.visible())permissions.finish();else super.onBackPressed();}
- public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!permissions.visible())openWorkoutIntent(i);} void openWorkoutIntent(Intent i){if(i==null)return;int day=i.getIntExtra("workout_day",-1);String title=i.getStringExtra("workout_title");
+ public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!permissions.visible())openWorkoutIntent(i);} void openWorkoutIntent(Intent i){if(i==null)return;
+ long walk=i.getLongExtra("walk_prompt_at",0);i.removeExtra("walk_prompt_at");
+ if(walk>0){show(0);WalkPrompt.review(this,walk);return;}int day=i.getIntExtra("workout_day",-1);String title=i.getStringExtra("workout_title");
  String scheduledDate=i.getStringExtra("workout_date");i.removeExtra("workout_date");
  if(scheduledDate!=null)try{board.openDay(LocalDate.parse(scheduledDate));show(1);return;}catch(java.time.DateTimeException ignored){}
  i.removeExtra("workout_day");i.removeExtra("workout_title");if(guided.active()){show(5);return;}
- if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();p().registerOnSharedPreferenceChangeListener(stepChanges);Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
+ if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();resumedForTravel=true;TravelGpsService.ifReady(this);p().registerOnSharedPreferenceChangeListener(stepChanges);Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){resumedForTravel=false;permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
  final SharedPreferences.OnSharedPreferenceChangeListener stepChanges=(prefs,key)->{
+  if(resumedForTravel&&"tracking".equals(key)&&prefs.getBoolean("tracking",false))TravelGpsService.ifReady(this);
   if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
  };
  final Runnable refresh=new Runnable(){public void run(){refreshSteps();shakes.refresh();board.tick();guided.cardio.refresh();handler.postDelayed(this,1000);}};
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
   String status=running?TrackingService.sourceLabel()+
     (boost>0?" · Screen-off boost on":TrackingService.wakesPhone()?"":" · May pause while asleep"):
     starting?"Starting phone sensor…":p().getString("tracking_error","Off · only counts while tracking is on");
+  if(p().getBoolean(TravelGpsService.PREF,false))status+="\n"+TravelGpsService.status(this);
   if(!status.contentEquals(trackingStatus.getText()))trackingStatus.setText(status);
   String action=running?"Stop tracking":starting?"Starting…":"Start step tracking";
   if(!action.contentEquals(trackingToggle.getText()))trackingToggle.setText(action);
@@ -52,6 +56,8 @@ public class MainActivity extends Activity {
    if(TrackingService.running())stopService(new Intent(this,TrackingService.class));
    else startTracking();
   });
+  JSONObject detected=WalkPrompt.current(this);
+  if(detected!=null)button(card,"Add detected walk to stamina?",()->WalkPrompt.review(this,detected.optLong("id")));
   refreshSteps();
  }
  GradientDrawable bg(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
@@ -103,7 +109,11 @@ public class MainActivity extends Activity {
   catch(IllegalStateException|SecurityException ex){stepStartAt=-1;toast("Couldn’t start steps. Check the app’s Physical activity permission.");}
   refreshSteps();
  }
- public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(permissions.result(r))return;if(r==9){if(g.length>0&&g[0]==0)testHeadsUp();return;}if(r==8){
+ public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(permissions.result(r))return;if(r==10){
+   if(TravelGpsService.granted(this)){TravelGpsService.ifReady(this);toast("Travel filter is ready when step tracking is on.");}
+   else toast("Precise location wasn’t allowed. Basic step tracking still works.");
+   if(page==4)travelSettings();return;
+  }if(r==9){if(g.length>0&&g[0]==0)testHeadsUp();return;}if(r==8){
    if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)CardioGpsService.enable(this);
    else toast("Precise location is needed for GPS speed. You can still track time and steps.");
    if(CardioData.active(this)&&!TrackingService.running())startTracking();return;
@@ -117,6 +127,10 @@ public class MainActivity extends Activity {
  void stamina(){LinearLayout l=form();l.addView(text("How much energy do you feel you have? 0 = exhausted, 10 = fully energised. This is not a medical measurement.",14,MUTED));EditText s=field(l,"Stamina (0–10)",p().contains("stamina")?""+p().getInt("stamina",0):"",true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Manual stamina").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int n=number(s,0,10);p().edit().putInt("stamina",n).apply();JSONObject j=new JSONObject();j.put("kind","Stamina");j.put("date",Store.day());j.put("stamina",n);Store.log(this,j);d.dismiss();show(0);}catch(Exception e){s.setError("Enter 0–10");}}));d.show();}
  void workout(String selected){LinearLayout l=form();Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));sp.setSelection(Arrays.asList(kinds).indexOf(selected)<0?0:Arrays.asList(kinds).indexOf(selected));l.addView(sp);EditText exercise=field(l,"Exercise / activity","",false),sets=field(l,"Sets (0 for non-strength)",selected.equals("Strength")?"3":"0",true),reps=field(l,"Reps per set (0 if not applicable)",selected.equals("Strength")?"8":"0",true),weight=field(l,"Load in kg (optional)","",false),mins=field(l,"Minutes","20",true),effort=field(l,"Effort 1–10","5",true);l.addView(text("Example strength entry: 3 sets × 8 reps. Adjust to your ability; stop for pain and rest as needed.",13,MUTED));AlertDialog d=new AlertDialog.Builder(this).setTitle("Log completed workout").setView(wrap(l)).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{int a=number(sets,0,100),b=number(reps,0,1000),m=number(mins,1,1440),e=number(effort,1,10);String kind=(String)sp.getSelectedItem();if(kind.equals("Strength")&&(a==0||b==0))throw new IllegalArgumentException();JSONObject j=new JSONObject();j.put("kind",kind);j.put("date",Store.day());j.put("exercise",exercise.getText().toString());j.put("sets",a);j.put("reps",b);j.put("load",weight.getText().toString());j.put("minutes",m);j.put("effort",e);Store.log(this,j);d.dismiss();show(0);toast("Workout saved");}catch(Exception ex){toast("Check sets, reps, minutes and effort.");}}));d.show();}
  void history(){heading("Activity history");label("Last seven days");for(int i=0;i<7;i++){String date=LocalDate.now().minusDays(i).toString();LinearLayout l=panel(root,0);l.addView(text(date+"   •   "+p().getInt("steps_"+date,0)+" recorded steps",15,WHITE));}label("Workout log");JSONArray a=Store.logs(this);if(a.length()==0)root.addView(text("No workouts recorded yet.",15,MUTED));for(int i=a.length()-1;i>=0;i--){JSONObject j=a.optJSONObject(i);if(j==null)continue;LinearLayout l=panel(root,0);l.addView(text(j.optString("kind")+" • "+j.optString("date"),16,MINT));space(l,5);l.addView(text(j.optString("kind").equals("Stamina")?j.optInt("stamina")+"/10 self-reported":j.optString("exercise")+" • "+j.optInt("sets")+(j.has("records")?" sets / activities • ":" sets × ")+j.optInt("reps")+(j.has("records")?" total reps":" reps")+" • "+j.optInt("minutes")+" min"+(j.has("effort")?" • effort "+j.optInt("effort")+"/10":""),14,WHITE));
+ if(j.optBoolean("walk_prompt")){
+ l.removeViewAt(l.getChildCount()-1);l.addView(text(j.optInt("minutes")+" min walk · "+(j.optBoolean("estimated")?"~":"")+j.optInt("steps")+" steps",14,WHITE));
+ if(j.has("stamina"))l.addView(text(j.optInt("stamina")+"/10 self-reported stamina",13,MUTED));
+ }
  if(j.optBoolean("cardio")){
  l.removeViewAt(l.getChildCount()-1);l.addView(text(j.optString("exercise")+" · "+CardioData.clock(j.optLong("seconds"))+" · "+j.optInt("steps")+" steps",14,WHITE));
  button(l,"View workout graph & photo",()->guided.cardio.summary(j));}
@@ -199,6 +213,32 @@ public class MainActivity extends Activity {
   if(!challenge.contentEquals(stepChallenge.getText()))stepChallenge.setText(challenge);
   stepChallenge.setVisibility(next>Store.goal(this)?View.VISIBLE:View.GONE);
  }
+ void travelSettings(){
+  show(4);heading("Travel & walking");
+  LinearLayout card=panel(root,0xff49645a);card.addView(text("Ignore vehicle-like motion",18,MINT));
+  space(card,6);card.addView(text("Optional GPS speed helps separate faster travel from footsteps. It may miss slow cars or group fast cycling with vehicles. It cannot tell a road from a footpath.",14,MUTED));
+  card.addView(text("Runs only while step tracking is on. It can use extra battery, and it never saves a route.",14,MUTED));
+  Switch filter=new Switch(this);filter.setText("Use travel filter");filter.setTextColor(WHITE);
+  filter.setChecked(p().getBoolean(TravelGpsService.PREF,false));card.addView(filter);
+  filter.setOnCheckedChangeListener((b,v)->{
+   p().edit().putBoolean(TravelGpsService.PREF,v).apply();
+   if(v&&!TravelGpsService.granted(this)){
+    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},10);return;
+   }
+   if(v)TravelGpsService.ifReady(this);else stopService(new Intent(this,TravelGpsService.class));
+   travelSettings();
+  });
+  card.addView(text(TravelGpsService.status(this),13,MUTED));
+  if(filter.isChecked()&&!TravelGpsService.granted(this))button(card,"Allow precise GPS",()->
+      requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},10));
+  LinearLayout walks=panel(root,0xff645370);
+  walks.addView(text("Unlogged walks",18,LILAC));space(walks,5);
+  walks.addView(text("After sustained footsteps outside an active workout, Fitness can ask “Add to stamina?” up to once a day. Nothing is logged unless you confirm.",14,MUTED));
+  Switch prompt=new Switch(this);prompt.setText("Prompt after an unlogged walk");prompt.setTextColor(WHITE);
+  prompt.setChecked(p().getBoolean(WalkPrompt.ENABLED,true));walks.addView(prompt);
+  prompt.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(WalkPrompt.ENABLED,v).apply();if(!v)WalkPrompt.clear(this);});
+  button(root,"Back to Settings",()->show(3));
+ }
  void checkInSettings(){
   show(4);heading("Daily check-ins");
   root.addView(text("These are optional reminders, not estimates of hunger, thirst or health. Times follow your phone.",15,MUTED));
@@ -239,5 +279,5 @@ public class MainActivity extends Activity {
  }
  void settings(){heading("Settings");button(root,"Edit machine weights",()->guided.setup(false));button(root,"Exact alarm settings (optional)",()->{if(Build.VERSION.SDK_INT>=31)try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Exact alarms unavailable");}});button(root,"Edit profile",()->profile());button(root,"Progress photos",()->photos());LinearLayout l=panel(root,0);l.addView(text(Notices.enabled(this,"reminders")?"Workout notifications are allowed":"Workout notifications are blocked by Android",14,MUTED));space(l,8);toggle(l,"Scheduled workout reminders","reminders");
  toggle(l,"15-minute heads-up","reminder_15min");toggle(l,"Reminder at workout start","reminder_at_start");
- button(l,"Workout reminder sound  ›",()->ReminderSound.menu(this));button(l,"Preview Fitness alerts  ›",this::alertPreview);toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"Check-ins and test alerts  ›",()->checkInSettings());button(l,"Boost screen-off steps for 2 hours",()->new AlertDialog.Builder(this).setTitle("Boost screen-off tracking?").setMessage("Keeps the phone’s processor awake for up to two hours while step tracking runs. This may use more battery. Stop tracking any time to end the boost.").setNegativeButton("Cancel",null).setPositiveButton("Start boost",(d,w)->startTracking(true)).show());button(l,"Permission setup  ›",()->permissions.open(false));button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).remove("walk_challenge_base").apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
+ button(l,"Workout reminder sound  ›",()->ReminderSound.menu(this));button(l,"Preview Fitness alerts  ›",this::alertPreview);toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"Check-ins and test alerts  ›",()->checkInSettings());button(l,"Boost screen-off steps for 2 hours",()->new AlertDialog.Builder(this).setTitle("Boost screen-off tracking?").setMessage("Keeps the phone’s processor awake for up to two hours while step tracking runs. This may use more battery. Stop tracking any time to end the boost.").setNegativeButton("Cancel",null).setPositiveButton("Start boost",(d,w)->startTracking(true)).show());button(l,"Travel & walking  ›",this::travelSettings);button(l,"Permission setup  ›",()->permissions.open(false));button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).remove("walk_challenge_base").apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
 }

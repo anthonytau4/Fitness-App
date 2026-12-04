@@ -15,6 +15,7 @@
   <receiver android:name=".CheckIns" android:exported="false"/>
   <receiver android:name=".RestAlarm" android:exported="false"/>
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <service android:name=".TravelGpsService" android:exported="false" android:foregroundServiceType="location"/>
   <service android:name=".CardioGpsService" android:exported="false" android:foregroundServiceType="location"/>
   <service android:name=".TrackingService" android:exported="false" android:foregroundServiceType="health" android:stopWithTask="false"/>
   <receiver android:name=".Reminders" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter></receiver>

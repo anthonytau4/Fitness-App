@@ -57,5 +57,16 @@ final class Notices {
       "Skip today",Reminders.skipAction(c,slot)).build());
   c.getSystemService(NotificationManager.class).notify(id,b.build());
  }
+ static void walkPrompt(Context c,long at,int steps,int minutes,boolean approximate){
+  channels(c);if(!enabled(c,CheckIns.CHANNEL))return;
+  Intent in=new Intent(c,MainActivity.class).setAction("nz.fitness.tracker.WALK_LOG")
+      .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("walk_prompt_at",at);
+  PendingIntent tap=PendingIntent.getActivity(c,WalkPrompt.NOTICE_ID,in,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  String message=String.format(java.util.Locale.getDefault(),"About %d min · %s%,d steps. Add to stamina?",minutes,approximate?"~":"",steps);
+  AlertCopy copy=new AlertCopy("FITNESS · CARDIO","Walk detected",message,AlertCopy.MINT);
+  Notification.Builder card=brief(c,CheckIns.CHANNEL,copy,tap).setCategory(Notification.CATEGORY_REMINDER);
+  card.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_edit,"Review walk",tap).build());
+  c.getSystemService(NotificationManager.class).notify(WalkPrompt.NOTICE_ID,card.build());
+ }
  static void send(Context c,String channel,int id,String title,String message){channels(c);if(enabled(c,channel))c.getSystemService(NotificationManager.class).notify(id,make(c,channel,title,message,false));}
 }

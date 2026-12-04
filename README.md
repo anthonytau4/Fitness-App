@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.11 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.12 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Live steps
 
@@ -55,6 +55,12 @@ Granting access does not start GPS or step tracking. Android controls which dial
 
 Workout reminders, recovery timers, step milestones and optional check-ins use short, category-first copy inspired by the GTA VI fitness phone’s workout windows. The wording, three-dot icon and optional **Workout Ping** are original; no game artwork or audio is included. Scheduling, notification channels and existing sound choices stay unchanged. See **Settings → Preview Fitness alerts** or add the ping under **Workout reminder sound** on Android 10+.
 
+## Travel filter and unlogged walks
+
+Under **Settings → Travel & walking**, turn on the optional travel filter and allow precise location. It uses recent GPS speed plus step timing while step tracking is running. It temporarily pauses step credit during probable vehicle-like travel and resumes when foot motion returns or the evidence expires. It can miss slow vehicles or group fast cycling with other fast travel. No route or coordinates are saved, and it cannot determine whether you are on a road or a footpath. GPS may use extra battery.
+
+The same page lets you turn unlogged walk prompts off. When step tracking sees sustained walking-like motion outside an active workout, **Add to stamina?** offers to log a walk once a day after the movement ends. You can confirm the walk and optionally record how you felt; daily steps aren’t counted twice. Sensor availability and Android's background restrictions can delay or prevent detection.
+
 ## Also included
 
 - Editable weekly workout schedule, machine weight setup, guided sets and rest timers.
@@ -69,7 +75,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -78,6 +84,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.SmartFitnessTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.WorkoutAlertTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.PermissionQueueTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.AlertCopyTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.TravelWalkTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

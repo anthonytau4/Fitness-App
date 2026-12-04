@@ -48,6 +48,8 @@ public final class CardioGpsService extends Service implements LocationListener 
         return START_NOT_STICKY;
     }
     @Override public void onLocationChanged(Location fix){
+        if(TravelGpsService.fast()){previousElapsed=-1;return;}
+        if(TravelGpsService.fast()){previousElapsed=-1;return;}
         SharedPreferences p=Store.p(this);
         if(id==null||!id.equals(p.getString(CardioData.ID,""))){stopSelf();return;}
         long sample=fix.getElapsedRealtimeNanos()/1_000_000;

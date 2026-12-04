@@ -33,6 +33,11 @@ public class TrackingService extends Service implements SensorEventListener {
     private SensorManager manager;
     private StepSession session;
     private MotionSteps motionSteps;
+    private final UnloggedWalk unlogged=new UnloggedWalk();
+    private final Runnable finishWalk=()->{
+        if(WalkPrompt.allowed(this))WalkPrompt.post(this,unlogged.finish(SystemClock.elapsedRealtime()));
+        else unlogged.clear();
+    };
     private Sensor motionSensor;
     private PowerManager.WakeLock boost;
     private long lastMovement, lastMotionSample;
@@ -217,6 +222,18 @@ public class TrackingService extends Service implements SensorEventListener {
         if (delta <= 0) return;
         lastMovement = Math.max(lastMovement, event.timestamp / 1_000_000L);
         long elapsed = SystemClock.elapsedRealtimeNanos();
+        long time=event.timestamp/1_000_000L, now=elapsed/1_000_000L;
+        if(TravelGpsService.filterSteps(time,delta)){
+            handler.removeCallbacks(finishWalk);unlogged.clear();return;
+        }
+        if(WalkPrompt.allowed(this)&&now-time<35_000L){
+            WalkPrompt.post(this,unlogged.finish(now));
+            unlogged.add(time,delta,motionSteps!=null);
+            if(unlogged.pending()){
+                handler.removeCallbacks(finishWalk);
+                handler.postDelayed(finishWalk,Math.max(0,unlogged.deadline()-now));
+            }
+        }else{handler.removeCallbacks(finishWalk);unlogged.clear();}
         // Late detector events are credited to the day of the step, not callback delivery.
         // A counter-only batch has one timestamp: Android doesn't supply individual times.
         String day = StepSession.eventDay(event.timestamp, elapsed, System.currentTimeMillis(),
@@ -255,6 +272,8 @@ public class TrackingService extends Service implements SensorEventListener {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(updateNotification);
+        handler.removeCallbacks(finishWalk);
+        stopService(new Intent(this,TravelGpsService.class));
         if (manager != null) {
             manager.unregisterListener(this);
             manager.unregisterListener(movementListener);
