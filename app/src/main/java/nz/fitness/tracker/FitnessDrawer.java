@@ -41,18 +41,30 @@ final class FitnessDrawer {
     void header(LinearLayout content, int page) {
         LinearLayout bar=a.row();bar.setPadding(a.dp(12),a.dp(5),a.dp(14),a.dp(5));
         bar.setBackgroundColor(0xff171418);
-        trigger=new MenuButton();
-        trigger.setContentDescription("Open navigation menu");
-        trigger.setFocusable(true);
-        trigger.setBackground(a.bg(0xff29232c,0xff4d4054,14));
-        trigger.setOnClickListener(v->open());
-        bar.addView(trigger,new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
+        if(page!=FitnessRoutes.PERMISSIONS){
+            trigger=new MenuButton();
+            trigger.setContentDescription("Open navigation menu");
+            trigger.setFocusable(true);
+            trigger.setBackground(a.bg(0xff29232c,0xff4d4054,14));
+            trigger.setOnClickListener(v->open());
+            bar.addView(trigger,new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
+        }
         LinearLayout label=a.col();label.setPadding(a.dp(13),0,0,0);
         TextView brand=a.text("FITNESS",10,a.LILAC);brand.setLetterSpacing(.17f);label.addView(brand);
         a.space(label,3);
         TextView title=a.text(page==FitnessRoutes.HOME?"Home":FitnessRoutes.title(page),18,a.WHITE);
         title.setTypeface(null,Typeface.BOLD);title.setSingleLine();title.setEllipsize(TextUtils.TruncateAt.END);label.addView(title);
         bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        if(page!=FitnessRoutes.HOME){
+            TextView back=a.text("‹ Back",15,a.WHITE);
+            back.setTypeface(null,Typeface.BOLD);back.setGravity(Gravity.CENTER);back.setMinHeight(a.dp(48));
+            back.setPadding(a.dp(12),0,a.dp(12),0);
+            back.setBackground(a.bg(0xff29232c,0xff4d4054,14));
+            back.setContentDescription("Go back");back.setFocusable(true);
+            back.setOnClickListener(v->a.goBack());
+            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-2,-2);size.setMarginStart(a.dp(8));
+            bar.addView(back,size);
+        }
         content.addView(bar);
         refresh();
     }

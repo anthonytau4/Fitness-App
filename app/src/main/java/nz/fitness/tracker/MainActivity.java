@@ -2,7 +2,7 @@ package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
  final Sparkles sparkles=new Sparkles(this); final SparkleGoals sparkleGoals=new SparkleGoals();
- final int PEACH=0xffedc28f; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge,nudgeStatus;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final BackTrail backTrail=new BackTrail(); boolean navigatingBack; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge,nudgeStatus;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
  public void onCreate(Bundle b){
   super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);
@@ -11,7 +11,24 @@ public class MainActivity extends Activity {
  }
  void finishStartup(){show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());}
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);permissions.save(b);}
- @Override public void onBackPressed(){if(drawer.close())return;if(permissions.visible())permissions.finish();else if(page!=FitnessRoutes.HOME)show(FitnessRoutes.back(page,detailFrom));else super.onBackPressed();}
+ @Override public void onBackPressed(){if(!goBack())super.onBackPressed();}
+ boolean goBack(){
+  if(drawer.close())return true;
+  if(permissions.visible()){permissions.finish();return true;}
+  if(page==FitnessRoutes.HOME)return false;
+  int destination=backTrail.previous(page,detailFrom);
+  navigatingBack=true;
+  try{show(destination);}finally{navigatingBack=false;}
+  return true;
+ }
+ void quickTab(int id){
+  if(id==page){show(id);return;}
+  if(id!=page){
+   backTrail.reset();
+   navigatingBack=true;
+   try{show(id);}finally{navigatingBack=false;}
+  }
+ }
  public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!permissions.visible())openWorkoutIntent(i);} void openWorkoutIntent(Intent i){if(i==null)return;
  long walk=i.getLongExtra("walk_prompt_at",0);i.removeExtra("walk_prompt_at");
  if(walk>0){show(0);WalkPrompt.review(this,walk);return;}int day=i.getIntExtra("workout_day",-1);String title=i.getStringExtra("workout_title");
@@ -118,17 +135,18 @@ public class MainActivity extends Activity {
    dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
    android.widget.FrameLayout.LayoutParams marker=new android.widget.FrameLayout.LayoutParams(dp(6),dp(6),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
    marker.topMargin=dp(6);slot.addView(dot,marker);tabAlerts.register(id,label,dot);
-   r.addView(slot,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->show(id));
+   r.addView(slot,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->quickTab(id));
   }
   parent.addView(r);
  }
  void show(int id){
+  if(!navigatingBack)backTrail.forward(page,id);
   if(id==FitnessRoutes.DETAIL&&page!=FitnessRoutes.DETAIL)detailFrom=page;
   page=id;pageHero=false;tabAlerts.unmount();home.unmount();focusRoom.unmount();wellness.unmount();shakes.unmount();board.unmount();
   guided.h.removeCallbacks(guided.danceTick);trackingStatus=null;levelLabel=null;nudgeStatus=null;
   LinearLayout shell=col();shell.setBackgroundColor(BG);
   FrameLayout frame=drawer.wrap(shell,id);
-  if(id!=PermissionSetup.PAGE)drawer.header(shell,id);
+  drawer.header(shell,id);
   if(id==FitnessRoutes.SCHEDULE){
    LinearLayout strip=col();strip.setPadding(dp(12),dp(6),dp(12),0);shell.addView(strip);tabAlerts.mount(strip,id);
    root=col();root.setPadding(dp(12),dp(6),dp(12),0);shell.addView(root,new LinearLayout.LayoutParams(-1,0,1));

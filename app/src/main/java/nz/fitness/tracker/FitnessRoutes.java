@@ -16,6 +16,7 @@ final class FitnessRoutes {
             case FOOD -> "Food";
             case FOOD_PROGRAM -> "Program in food";
             case WORKOUT -> "Workout";
+            case PERMISSIONS -> "Permissions";
             case TRENDS -> "Activity trends";
             case HEALTH -> "Health";
             case STRENGTH -> "Strength";
