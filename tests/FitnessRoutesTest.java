@@ -7,10 +7,10 @@ final class FitnessRoutesTest {
     private static void ok(boolean b) { if(!b) throw new AssertionError(); }
     public static void main(String[] args) {
         int[] sections=FitnessRoutes.SECTIONS;
-        ok(sections.length==4 && FitnessRoutes.QUICK_TABS.length==3);
+        ok(sections.length==5 && FitnessRoutes.QUICK_TABS.length==3);
         ok(new HashSet<>(List.of(FitnessRoutes.HOME,FitnessRoutes.SCHEDULE,FitnessRoutes.HISTORY,FitnessRoutes.SETTINGS,
                 FitnessRoutes.DETAIL,FitnessRoutes.WORKOUT,FitnessRoutes.FOOD,FitnessRoutes.PERMISSIONS,FitnessRoutes.TRENDS,
-                FitnessRoutes.HEALTH,FitnessRoutes.STRENGTH,FitnessRoutes.STAMINA,FitnessRoutes.FOCUS)).size()==13);
+                FitnessRoutes.HEALTH,FitnessRoutes.STRENGTH,FitnessRoutes.STAMINA,FitnessRoutes.FOCUS,FitnessRoutes.FOOD_PROGRAM)).size()==14);
         ok(FitnessRoutes.title(sections[0]).equals("Health") && FitnessRoutes.title(sections[3]).equals("Focus"));
         ok(FitnessRoutes.back(FitnessRoutes.TRENDS,FitnessRoutes.HOME)==FitnessRoutes.HEALTH);
         ok(FitnessRoutes.back(FitnessRoutes.DETAIL,FitnessRoutes.STRENGTH)==FitnessRoutes.STRENGTH);
@@ -20,6 +20,6 @@ final class FitnessRoutesTest {
         ok(FocusClock.remaining(120000,60000,0,200000)==60000);
         ok(FocusClock.remaining(120000,60000,100000,230000)==0);
         ok(FocusClock.display(59999).equals("1:00") && FocusClock.display(0).equals("0:00"));
-        System.out.println("Four Fitness sections, unique routes, back destinations and meditation timer passed");
+        System.out.println("Five Fitness sections, unique routes, back destinations and meditation timer passed");
     }
 }

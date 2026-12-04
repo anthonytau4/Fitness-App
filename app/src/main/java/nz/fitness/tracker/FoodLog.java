@@ -69,6 +69,7 @@ final class FoodLog {
  void render(){
   a.heading("Food & training");
   a.root.addView(a.text("Your log stays on this device. It never changes your reps.",14,a.MUTED));a.space(a.root,15);
+  a.button(a.root,"Program in food  ›",a.program::open);a.space(a.root,10);
   LocalDate date=LocalDate.now();JSONArray list=entries(date);int n=total(list);
   proteinCard(a.root,true);
   LinearLayout summary=a.panel(a.root,0);summary.addView(a.text(known(list,"kcal")>0?"Today · "+amount(n):"Today · no calories entered",23,a.PEACH));a.space(summary,8);summary.addView(a.text(known(list,"kcal")>0?TrainingCoach.energy(n,known(list,"kcal"),target()):"Add calories if you know them.",15,a.WHITE));
@@ -100,9 +101,12 @@ final class FoodLog {
        (x.has("kcal")?" · "+amount(x.optInt("kcal")):"");
   return x.optString("name","Food entry")+(x.has("protein")?" · "+Shakes.grams(x.optDouble("protein",0))+" protein":"")+(x.has("kcal")?" · "+amount(x.optInt("kcal")):"");
  }
- void edit(LocalDate date,int index){
-  JSONArray list=entries(date);JSONObject x=list.optJSONObject(index);if(Shakes.isShake(x)){a.shakes.edit(date,index);return;}LinearLayout content=a.form();
-  EditText name=a.field(content,"Meal or snack",x==null?"":x.optString("name"),false);
+ void edit(LocalDate date,int index){edit(date,index,"","",FitnessRoutes.FOOD);}
+ void editPlanned(LocalDate date,String name,String id){edit(date,-1,name,id,FitnessRoutes.FOOD_PROGRAM);}
+ private void edit(LocalDate date,int index,String prefill,String plannedId,int targetPage){
+  JSONArray list=entries(date);JSONObject x=list.optJSONObject(index);
+  String plan=x==null?plannedId:x.optString("planned_id");if(Shakes.isShake(x)){a.shakes.edit(date,index);return;}LinearLayout content=a.form();
+  EditText name=a.field(content,"Meal or snack",x==null?prefill:x.optString("name"),false);
   EditText kcal=a.field(content,"Calories (kcal, optional)",x==null||!x.has("kcal")?"":String.valueOf(x.optInt("kcal")),true);
   EditText grams=a.field(content,"Protein grams (optional)",x==null||!x.has("protein")?"":String.valueOf(x.optDouble("protein")),true);
   grams.setInputType(8194);
@@ -112,9 +116,9 @@ final class FoodLog {
    int c=-1;double g=-1;
    if(!kcal.getText().toString().trim().isEmpty())try{c=a.number(kcal,0,10000);}catch(Exception ex){kcal.setError("Enter whole calories or leave blank.");return;}
    if(!grams.getText().toString().trim().isEmpty())try{g=ProteinMath.grams(grams.getText().toString(),false);}catch(Exception ex){grams.setError("Enter protein grams or leave blank.");return;}
-   if(c<0&&g<0){grams.setError("Enter calories or protein to log this entry.");return;}
+   if(c<0&&g<0&&plan.isEmpty()){grams.setError("Enter calories or protein to log this entry.");return;}
    String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Enter a meal or snack name");return;}
-   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));if(c>=0)next.put("kcal",c);if(g>=0)next.put("protein",g);next.put("logged_at",x==null&&date.equals(LocalDate.now())?System.currentTimeMillis():x==null?0:x.optLong("logged_at",0));if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(6);}catch(Exception ex){a.toast("Could not save this entry");}
+   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));if(c>=0)next.put("kcal",c);if(g>=0)next.put("protein",g);if(!plan.isEmpty())next.put("planned_id",plan);next.put("logged_at",x==null&&date.equals(LocalDate.now())?System.currentTimeMillis():x==null?0:x.optLong("logged_at",0));if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(targetPage);}catch(Exception ex){a.toast("Could not save this entry");}
   }));dlg.show();
  }
  void reference(){

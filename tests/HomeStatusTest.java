@@ -4,9 +4,10 @@ final class HomeStatusTest {
     static void ok(boolean condition){if(!condition)throw new AssertionError();}
     public static void main(String[] args){
         int[] order=HomeStatus.ORDER;
-        ok(order.length==4 && order[0]==FitnessRoutes.STRENGTH && order[1]==FitnessRoutes.STAMINA &&
+        ok(order.length==5 && order[0]==FitnessRoutes.STRENGTH && order[1]==FitnessRoutes.STAMINA &&
                 order[2]==FitnessRoutes.FOCUS && order[3]==FitnessRoutes.HEALTH);
         ok(HomeStatus.lane("Strength: chest & arms")==FitnessRoutes.STRENGTH);
+        ok(order[4]==FitnessRoutes.FOOD_PROGRAM && HomeStatus.settings(order[4]).contains("times"));
         ok(HomeStatus.lane("Line dancing")==FitnessRoutes.STAMINA && HomeStatus.lane("Gentle mobility")==FitnessRoutes.STAMINA);
         ok(HomeStatus.lane("Mindful meditation")==FitnessRoutes.FOCUS);
         ok(HomeStatus.lane("Rest day")==-1);

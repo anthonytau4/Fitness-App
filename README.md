@@ -1,15 +1,16 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.22 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.23 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
 - **Health** groups daily rings, live steps, water, sleep, food and protein.
 - **Strength** puts guided routines, machine weights and manual logs together.
 - **Stamina** puts walking, running, line dancing, mobility and your own stamina check-ins together.
+- **Program in food** plans meals or snacks by date and time. Tap **Log as eaten** when ready; calories and protein are optional for these entries. A plan is separate from the food log and doesn’t send reminders.
 - **Focus** offers a silent 2-, 5- or 10-minute meditation timer with pause and resume. Finished sessions are only added to History when you save them. It doesn’t rate mood or mental health.
 
-The home follows the reference layout: a compact name/avatar strip above dark stacked cards, with their progress rings at right and an inset status row beneath. Sections in display order are Strength, Stamina, Focus and Health. Completed-workout messages only appear for saved sessions from that day. The arcs reflect earned levels or the daily step goal. Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
+The home follows the reference layout: a compact name/avatar strip above dark stacked cards, with their progress rings at right and an inset status row beneath. Sections in display order are Strength, Stamina, Focus, Health and Program in food. Each card has a short guide underneath. Completed-workout messages only appear for saved sessions from that day. The arcs reflect earned levels or the daily step goal. Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
 
 ## Today and activity trends
 
@@ -112,7 +113,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus,MealPlanRules}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -129,6 +130,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.TabAlertRulesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.FitnessRoutesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.SleepRecoveryTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.HomeStatusTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.MealPlanRulesTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

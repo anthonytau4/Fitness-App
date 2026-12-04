@@ -60,6 +60,10 @@ final class SquircleArt {
                     path.moveTo(24,16.2f);path.lineTo(16.7f,23.1f);path.lineTo(21.2f,23.1f);
                     path.lineTo(19.8f,28);path.lineTo(27.9f,20.8f);path.lineTo(23.1f,20.8f);
                     path.close();c.drawPath(path,p);break;
+                case FitnessRoutes.FOOD_PROGRAM:
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.55f);p.setStrokeCap(Paint.Cap.ROUND);
+                    c.drawCircle(22,22,6f,p);c.drawCircle(22,22,3.6f,p);
+                    c.drawLine(12.7f,17.5f,12.7f,27f,p);c.drawLine(31.3f,17.5f,31.3f,27f,p);break;
                 default:
                     path.moveTo(15.3f,22);path.quadTo(22,13.4f,28.7f,22);
                     path.quadTo(22,30.6f,15.3f,22);path.close();c.drawPath(path,p);

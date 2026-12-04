@@ -3,7 +3,7 @@ package nz.fitness.tracker;
 import java.util.Locale;
 
 final class HomeStatus {
-    static final int[] ORDER = {FitnessRoutes.STRENGTH,FitnessRoutes.STAMINA,FitnessRoutes.FOCUS,FitnessRoutes.HEALTH};
+    static final int[] ORDER = {FitnessRoutes.STRENGTH,FitnessRoutes.STAMINA,FitnessRoutes.FOCUS,FitnessRoutes.HEALTH,FitnessRoutes.FOOD_PROGRAM};
     static final int READY=0, UPCOMING=1, ACTIVE=2, SAVED=3;
     private HomeStatus() {}
     static int lane(String routine) {
@@ -25,6 +25,16 @@ final class HomeStatus {
     }
     static int state(boolean active, boolean savedToday, boolean upcoming) {
         return active?ACTIVE:savedToday?SAVED:upcoming?UPCOMING:READY;
+    }
+    static String settings(int id) {
+        return switch(id){
+            case FitnessRoutes.HEALTH -> "Sleep duration and how rested you feel · Step tracking and goals · Water and workout targets.";
+            case FitnessRoutes.STAMINA -> "Walk or run by time or steps · Optional GPS pace · Dance counts, walking levels and stamina.";
+            case FitnessRoutes.STRENGTH -> "Choose a routine or machine · Set working weights · Adjust effort and rest before training.";
+            case FitnessRoutes.FOCUS -> "Choose 2, 5 or 10 minutes · Pause or reset the quiet timer · Save sessions if you want.";
+            case FitnessRoutes.FOOD_PROGRAM -> "Plan meals and times · Log calories or protein when known · Track water and shakes in Food.";
+            default -> "";
+        };
     }
     static int fourTier(int sessions) { return Math.min(4,1+Math.max(0,sessions)/4); }
 }

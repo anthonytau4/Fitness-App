@@ -63,6 +63,10 @@ final class HomeDashboard {
             String header,body;
             if(id==FitnessRoutes.HEALTH){
                 header="Daily check-in";body="Steps, sleep, water and nutrition.";
+            }else if(id==FitnessRoutes.FOOD_PROGRAM){
+                int count=a.program.todayCount();
+                header=count==0?"Nothing planned today.":count+(count==1?" meal planned today.":" meals planned today.");
+                body="Tap to open your meal plan.";
             }else if(state==HomeStatus.ACTIVE){
                 header=id==FitnessRoutes.FOCUS?"Session in progress.":"Workout in progress.";body="Tap to resume.";
             }else if(state==HomeStatus.SAVED){
@@ -112,10 +116,11 @@ final class HomeDashboard {
     }
 
     private int color(int id){
-        return id==FitnessRoutes.STRENGTH?a.PINK:id==FitnessRoutes.FOCUS?a.LILAC:a.MINT;
+        return id==FitnessRoutes.STRENGTH?a.PINK:id==FitnessRoutes.FOCUS?a.LILAC:id==FitnessRoutes.FOOD_PROGRAM?a.PEACH:a.MINT;
     }
     private String level(int id,int sessions){
         if(id==FitnessRoutes.HEALTH)return "Daily activity";
+        if(id==FitnessRoutes.FOOD_PROGRAM)return "Meal planner";
         if(id==FitnessRoutes.STAMINA)return "Level "+walkLevel()+"/"+Progression.MAX_LEVEL;
         return "Level "+HomeStatus.fourTier(sessions)+"/4";
     }
@@ -131,7 +136,7 @@ final class HomeDashboard {
         TextView name=a.text(FitnessRoutes.title(id),18,accent);name.setTypeface(null,Typeface.BOLD);labels.addView(name);
         a.space(labels,4);TextView tier=a.text(level(id,sessions),13,a.WHITE);labels.addView(tier);
         row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-        float progress=id==FitnessRoutes.HEALTH?WellnessMath.progress(Store.steps(a),Store.goal(a)):
+        float progress=id==FitnessRoutes.FOOD_PROGRAM?0:id==FitnessRoutes.HEALTH?WellnessMath.progress(Store.steps(a),Store.goal(a)):
                 id==FitnessRoutes.STAMINA?walkLevel()/(float)Progression.MAX_LEVEL:HomeStatus.fourTier(sessions)/4f;
         SquircleArt.Glyph ring=SquircleArt.icon(a,id,accent,progress);
         row.addView(ring,new LinearLayout.LayoutParams(a.dp(50),a.dp(50)));box.addView(row);
@@ -143,9 +148,14 @@ final class HomeDashboard {
         a.space(copy,3);copy.addView(a.text(body,13,0xffede7dc));note.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
         View clock=new Clock(a,id==FitnessRoutes.HEALTH);clock.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams clockSize=new LinearLayout.LayoutParams(a.dp(19),a.dp(19));clockSize.setMarginStart(a.dp(7));note.addView(clock,clockSize);
-        box.addView(note);box.setFocusable(true);
-        box.setContentDescription(FitnessRoutes.title(id)+", "+tier.getText()+". "+header+" "+body);
-        box.setOnClickListener(v->{a.p().edit().putInt("home_last_panel",id).apply();a.show(active?FitnessRoutes.WORKOUT:id);});
+        box.addView(note);
+        String guide=HomeStatus.settings(id);
+        TextView help=a.text(guide,13,0xffc8c1b6);help.setLineSpacing(a.dp(2),1f);
+        LinearLayout.LayoutParams helpSize=new LinearLayout.LayoutParams(-1,-2);
+        helpSize.setMargins(a.dp(3),a.dp(8),a.dp(3),a.dp(2));box.addView(help,helpSize);
+        box.setFocusable(true);
+        box.setContentDescription(FitnessRoutes.title(id)+", "+tier.getText()+". "+header+" "+body+" "+guide);
+        box.setOnClickListener(v->{a.p().edit().putInt("home_last_panel",id).apply();if(id==FitnessRoutes.FOOD_PROGRAM)a.program.open();else a.show(active?FitnessRoutes.WORKOUT:id);});
         if(id==FitnessRoutes.HEALTH)healthRing=ring;
         if(id==FitnessRoutes.STAMINA){staminaRing=ring;staminaLevel=tier;staminaCard=box;staminaHeader=header;staminaBody=body;}
     }
@@ -156,7 +166,7 @@ final class HomeDashboard {
             staminaRing.progress(walkLevel()/(float)Progression.MAX_LEVEL);
             String expected=level(FitnessRoutes.STAMINA,0);
             if(!expected.contentEquals(staminaLevel.getText())){
-                staminaLevel.setText(expected);staminaCard.setContentDescription("Stamina, "+expected+". "+staminaHeader+" "+staminaBody);
+                staminaLevel.setText(expected);staminaCard.setContentDescription("Stamina, "+expected+". "+staminaHeader+" "+staminaBody+" "+HomeStatus.settings(FitnessRoutes.STAMINA));
             }
         }
     }
