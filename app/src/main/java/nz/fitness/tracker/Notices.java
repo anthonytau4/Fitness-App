@@ -24,7 +24,7 @@ final class Notices {
  static void post(Context c,String channel,int id,Notification notice){
   if(!enabled(c,channel))return;
   c.getSystemService(NotificationManager.class).notify(id,notice);
-  SilentAlertSound.afterNotification(c,channel);
+  SilentAlertSound.afterNotification(c,channel,id);
  }
  static void sendBrief(Context c,String channel,int id,AlertCopy copy){
   TabAlerts.notice(c,id,copy);

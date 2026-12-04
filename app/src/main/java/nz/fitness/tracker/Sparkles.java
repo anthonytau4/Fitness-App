@@ -1,21 +1,28 @@
 package nz.fitness.tracker;
 
-import android.app.NotificationManager;
+import android.app.AlertDialog;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.SoundPool;
 import android.os.SystemClock;
 import android.widget.LinearLayout;
 import android.widget.Switch;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
 final class Sparkles {
-    static final int WATER = 0, WORKOUT = 1, GOAL = 2;
-    private static final int TAP = 3, BACK = 4;
+    static final int WATER=0, WORKOUT=1, GOAL=2, SET=3;
+    private static final int TAP=4, BACK=5, MENU=6, TAB=7;
+    private static final int[] RES={R.raw.sparkle_water,R.raw.sparkle_workout,R.raw.sparkle_goal,R.raw.cue_set,
+        R.raw.sparkle_tap,R.raw.sparkle_back,R.raw.cue_menu,R.raw.cue_tab,
+        R.raw.silent_alert,R.raw.alert_rest,R.raw.alert_checkin,R.raw.alert_walk,R.raw.alert_achievement};
+    private static final String[] LABELS={"Water drop","Workout saved","Goal reached","Set logged",
+        "Tap","Back","Open menu","Change tab","Workout reminder","Rest complete","Check-in","Walking prompt","Achievement"};
     private static final String TAP_ENABLED = "tap_sounds";
     private static final String ENABLED = "sparkle_sounds";
     private final MainActivity app;
-    private final int[] ids = new int[5];
-    private final boolean[] loaded = new boolean[5];
+    private final int[] ids = new int[RES.length];
+    private final boolean[] loaded = new boolean[RES.length];
     private SoundPool pool;
     private long lastPlayed = -1000;
     private int stream, tapStream;
@@ -29,12 +36,14 @@ final class Sparkles {
 
     private boolean tapsEnabled() { return app.p().getBoolean(TAP_ENABLED, true); }
 
+    private boolean appAudio(){return app.p().getBoolean(FitnessAudio.ROUTE,false);}
+
     void resume() {
-        if (pool != null || (!enabled() && !tapsEnabled())) return;
+        if(pool!=null)return;
         try {
             pool = new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
                 new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setUsage(appAudio()?AudioAttributes.USAGE_MEDIA:AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
             pool.setOnLoadCompleteListener((source, id, status) -> {
                 if (source != pool) return;
@@ -42,16 +51,12 @@ final class Sparkles {
                     loaded[i] = status == 0;
                     if (pending == i) {
                         pending = -1;
-                        if (loaded[i] && SystemClock.elapsedRealtime() <= pendingUntil) play(i);
+                        if (loaded[i] && SystemClock.elapsedRealtime() <= pendingUntil) playSample(i);
                     }
                     break;
                 }
             });
-            ids[WATER] = pool.load(app, R.raw.sparkle_water, 1);
-            ids[WORKOUT] = pool.load(app, R.raw.sparkle_workout, 1);
-            ids[GOAL] = pool.load(app, R.raw.sparkle_goal, 1);
-            ids[TAP] = pool.load(app, R.raw.sparkle_tap, 1);
-            ids[BACK] = pool.load(app, R.raw.sparkle_back, 1);
+            for(int i=0;i<RES.length;i++)ids[i]=pool.load(app,RES[i],1);
         } catch (RuntimeException e) { pause(); }
     }
 
@@ -65,15 +70,20 @@ final class Sparkles {
     }
 
     private boolean audible() {
-        AudioManager audio = app.getSystemService(AudioManager.class);
-        if (audio == null || audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return false;
-        NotificationManager notices = app.getSystemService(NotificationManager.class);
-        int filter = notices == null ? NotificationManager.INTERRUPTION_FILTER_UNKNOWN : notices.getCurrentInterruptionFilter();
-        return filter == NotificationManager.INTERRUPTION_FILTER_ALL || filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+        AudioManager audio=app.getSystemService(AudioManager.class);
+        if(audio==null||FitnessAudio.volume(app)<=0)return false;
+        int mode=audio.getRingerMode();
+        return SoundDesign.interfaceAudible(mode==AudioManager.RINGER_MODE_NORMAL,mode==AudioManager.RINGER_MODE_SILENT,
+            appAudio(),FitnessAudio.interruptionsAllowed(app),FitnessAudio.mediaAudible(audio),audio.getMode()==AudioManager.MODE_NORMAL);
     }
 
     void play(int cue) {
-        if (pool == null || !enabled() || !audible()) return;
+        if(!enabled())return;
+        playSample(cue);
+    }
+
+    private void playSample(int cue) {
+        if(pool==null||!audible())return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastPlayed < 140) return;
         if (!loaded[cue]) {
@@ -82,74 +92,97 @@ final class Sparkles {
         }
         if (tapStream != 0) { pool.stop(tapStream); tapStream = 0; }
         if (stream != 0) pool.stop(stream);
-        stream = pool.play(ids[cue], .70f, .70f, 1, 0, 1f);
+        float gain=.70f*FitnessAudio.volume(app);
+        stream = pool.play(ids[cue],gain,gain,1,0,1f);
         if (stream != 0) {
             lastPlayed = now;
-            quietUntil = now + (cue == WATER ? 275 : 550);
+            quietUntil = now + (cue==SET?190:cue==WATER?280:570);
         }
     }
 
     void tap() { control(TAP); }
     void back() { control(BACK); }
+    void menu() { control(MENU); }
+    void tab() { control(TAB); }
 
     private void control(int cue) {
         if (pool == null || !tapsEnabled() || !loaded[cue]) return;
         long now = SystemClock.elapsedRealtime();
         if (now < quietUntil || now - lastTap < 70 || !audible()) return;
-        float volume = cue == BACK ? .40f : .36f;
+        float volume = (cue==BACK?.43f:.39f)*FitnessAudio.volume(app);
         tapStream = pool.play(ids[cue], volume, volume, 0, 0, 1f);
         if (tapStream != 0) lastTap = now;
     }
 
-    void settings(LinearLayout parent) {
-        LinearLayout card = app.panel(parent, 0xff645370);
-        card.addView(app.text("Sparkle sounds", 17, app.LILAC));
-        Switch toggle = app.soundSwitch();
-        toggle.setText("Workout, water and goal sounds");
+    private Switch setting(LinearLayout card,String title,boolean checked){
+        Switch toggle=app.soundSwitch();
+        toggle.setText(title);
         toggle.setTextColor(app.WHITE);
         toggle.setMinHeight(app.dp(48));
-        toggle.setChecked(enabled());
+        toggle.setChecked(checked);
         card.addView(toggle);
-        card.addView(app.text("Short sounds while Fitness is open. Your workout reminder sound stays separate.", 14, app.MUTED));
-        android.view.View water = app.button(card, "Preview water drop", () -> preview(WATER));
-        android.view.View workout = app.button(card, "Preview workout chime", () -> preview(WORKOUT));
-        android.view.View goal = app.button(card, "Preview goal sparkle", () -> preview(GOAL));
-        for (android.view.View button : new android.view.View[]{water, workout, goal}) button.setEnabled(enabled());
-        toggle.setOnCheckedChangeListener((v, checked) -> {
-            app.p().edit().putBoolean(ENABLED, checked).apply();
-            if (checked) resume();
-            else if (!tapsEnabled()) pause();
-            else if (pool != null && stream != 0) { pool.stop(stream); stream = 0; quietUntil = 0; }
-            for (android.view.View button : new android.view.View[]{water, workout, goal}) button.setEnabled(checked);
-        });
-        app.space(card, 12);
-        Switch taps = app.soundSwitch();
-        taps.setText("Tap and Back sounds"); taps.setTextColor(app.WHITE);
-        taps.setMinHeight(app.dp(48)); taps.setChecked(tapsEnabled()); card.addView(taps);
-        card.addView(app.text("A short click for taps and a softer, lower click for Back. Nothing plays while scrolling or typing.", 14, app.MUTED));
-        android.view.View tapExample = app.button(card, "Preview tap sound", () -> previewControl(TAP));
-        android.view.View backExample = app.button(card, "Preview Back sound", () -> previewControl(BACK));
-        for (android.view.View example : new android.view.View[]{tapExample, backExample}) {
-            example.setSoundEffectsEnabled(false);
-            example.setEnabled(tapsEnabled());
-        }
-        taps.setOnCheckedChangeListener((v, checked) -> {
-            app.p().edit().putBoolean(TAP_ENABLED, checked).apply();
-            if (checked) resume();
-            else if (!enabled()) pause();
-            else if (pool != null && tapStream != 0) { pool.stop(tapStream); tapStream = 0; }
-            tapExample.setEnabled(checked);
-            backExample.setEnabled(checked);
-        });
+        return toggle;
     }
 
-    private void previewControl(int cue) {
-        if (!audible()) app.toast("Turn off Silent, Vibrate or Do Not Disturb to hear the preview.");
-        else control(cue);
+    void settings(LinearLayout parent) {
+        LinearLayout card=app.panel(parent,0xff645370);
+        card.addView(app.text("Fitness sound design",19,app.LILAC));
+        Switch route=setting(card,"Use app audio (also plays in Silent mode)",appAudio());
+        card.addView(app.text("Routes in-app sounds through Media volume. Vibrate and Do Not Disturb stay quiet. Notification sounds have their own switch below.",14,app.MUTED));
+        route.setOnCheckedChangeListener((v,on)->{
+            app.p().edit().putBoolean(FitnessAudio.ROUTE,on).apply();
+            pause();resume();
+        });
+        Switch taps=setting(card,"Tap, Back and navigation sounds",tapsEnabled());
+        taps.setOnCheckedChangeListener((v,on)->{
+            app.p().edit().putBoolean(TAP_ENABLED,on).apply();
+            if(!on&&pool!=null&&tapStream!=0){pool.stop(tapStream);tapStream=0;}
+        });
+        Switch events=setting(card,"Workout, water and goal sounds",enabled());
+        events.setOnCheckedChangeListener((v,on)->{
+            app.p().edit().putBoolean(ENABLED,on).apply();
+            if(!on){
+                pending=-1;
+                if(pool!=null&&stream!=0)pool.stop(stream);
+                stream=0;quietUntil=0;
+            }
+        });
+        TextView level=app.text("",14,app.MUTED);
+        card.addView(level);
+        SeekBar slider=new SeekBar(app);
+        slider.setMax(100);
+        slider.setProgress(Math.round(FitnessAudio.volume(app)*100));
+        updateVolumeLabel(level,slider,slider.getProgress());
+        card.addView(slider);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+                if(!fromUser)return;
+                app.p().edit().putInt(FitnessAudio.VOLUME,progress).apply();
+                updateVolumeLabel(level,bar,progress);
+                if(pool!=null){
+                    float gain=FitnessAudio.volume(app);
+                    if(stream!=0)pool.setVolume(stream,gain*.70f,gain*.70f);
+                    if(tapStream!=0)pool.setVolume(tapStream,gain*.39f,gain*.39f);
+                }
+            }
+        });
+        app.button(card,"Preview sounds  ›",this::previews).setSoundEffectsEnabled(false);
     }
 
-    private void preview(int cue) {
-        if (!audible()) app.toast("Turn off Silent, Vibrate or Do Not Disturb to hear the preview.");
-        else play(cue);
+    private void updateVolumeLabel(TextView label,SeekBar slider,int percent){
+        label.setText("Fitness sound volume · "+percent+"%");
+        slider.setContentDescription("Fitness sound volume");
+    }
+
+    private void previews() {
+        new AlertDialog.Builder(app).setTitle("Fitness sound library").setItems(LABELS,(dialog,which)->{
+            if(!audible()){
+                app.toast("Check Fitness volume, Media volume and Do Not Disturb. In Silent mode, turn on Use app audio to preview.");
+                return;
+            }
+            playSample(which);
+        }).setNegativeButton("Close",null).show();
     }
 }

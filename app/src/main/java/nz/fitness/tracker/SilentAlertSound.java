@@ -35,14 +35,14 @@ final class SilentAlertSound {
         return true;
     }
 
-    static void afterNotification(Context source,String channel) {
+    static void afterNotification(Context source,String channel,int id) {
         if(!Store.p(source).getBoolean(PREF,false))return;
         final Context c=source.getApplicationContext();
-        if(Looper.myLooper()==Looper.getMainLooper())play(c,channel);
-        else MAIN.post(()->play(c,channel));
+        if(Looper.myLooper()==Looper.getMainLooper())play(c,channel,id);
+        else MAIN.post(()->play(c,channel,id));
     }
 
-    private static void play(Context c,String channel) {
+    private static void play(Context c,String channel,int id) {
         AudioManager audio=c.getSystemService(AudioManager.class);
         NotificationManager notices=c.getSystemService(NotificationManager.class);
         if(audio==null||notices==null)return;
@@ -50,17 +50,17 @@ final class SilentAlertSound {
         try {
             if(!SilentAlertRules.canPlay(Store.p(c).getBoolean(PREF,false),
                     audio.getRingerMode()==AudioManager.RINGER_MODE_SILENT,
-                    notices.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL,
-                    channelAudible(notices,channel),audio.getStreamVolume(AudioManager.STREAM_MUSIC)>0
-                    &&!audio.isStreamMute(AudioManager.STREAM_MUSIC),
+                    FitnessAudio.interruptionsAllowed(c),
+                    channelAudible(notices,channel),FitnessAudio.mediaAudible(audio)&&FitnessAudio.volume(c)>0,
                     audio.getMode()==AudioManager.MODE_NORMAL&&player==null,now,lastPlayed))return;
-            MediaPlayer next=MediaPlayer.create(c,R.raw.silent_alert,ATTRIBUTES,audio.generateAudioSessionId());
+            MediaPlayer next=MediaPlayer.create(c,FitnessAudio.alertResource(SoundDesign.notification(channel,id)),ATTRIBUTES,audio.generateAudioSessionId());
             if(next==null)return;
             player=next;
             next.setOnCompletionListener(SilentAlertSound::release);
             next.setOnErrorListener((p,what,extra)->{release(p);return true;});
             MAIN.postDelayed(()->release(next),1_300);
-            next.setVolume(.55f,.55f);
+            float gain=.70f*FitnessAudio.volume(c);
+            next.setVolume(gain,gain);
             next.start();
             lastPlayed=now;
         }catch(RuntimeException ex){release(player);}
@@ -88,7 +88,7 @@ final class SilentAlertSound {
         toggle.setMinHeight(a.dp(48));
         toggle.setChecked(a.p().getBoolean(PREF,false));
         card.addView(toggle);
-        card.addView(a.text("Plays a short Fitness chime at media volume for allowed notifications. Do Not Disturb, Vibrate and muted notification categories stay quiet.",14,a.MUTED));
+        card.addView(a.text("In Silent mode, Fitness plays different tones for workouts, rest timers, walking and check-ins. Uses media volume. Muted categories and Do Not Disturb stay quiet. Normal mode keeps your Android notification sounds.",14,a.MUTED));
         toggle.setOnCheckedChangeListener((view,on)->{
             a.p().edit().putBoolean(PREF,on).apply();
             if(!on)release(player);
