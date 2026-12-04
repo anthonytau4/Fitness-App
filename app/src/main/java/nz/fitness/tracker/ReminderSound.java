@@ -32,7 +32,7 @@ final class ReminderSound {
             card.addView(a.text("Choose an installed notification sound. In-app file import needs Android 10 or later.",13,a.MUTED));
         }
         a.button(card,"Play it with a test heads-up",a::testHeadsUp);
-        a.button(a.root,"Back to Settings",()->a.show(3));
+        a.backButton(a.root,"Back to Settings",()->a.show(3));
     }
     static void openChannel(MainActivity a){
         Notices.channels(a);

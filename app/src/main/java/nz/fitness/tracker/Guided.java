@@ -33,7 +33,7 @@ final class Guided {
    dialog.show();
   });
   for(String n:machines())a.button(a.root,n+" · "+load(n),()->preview(n,4,new String[]{n}));
-  a.button(a.root,"Back",()->a.show(0));
+  a.backButton(a.root,"Back",()->a.show(0));
  }
  List<String> machines(){
   List<String> all=new ArrayList<>(Arrays.asList(NAMES));
@@ -56,7 +56,7 @@ final class Guided {
    if(t<5&&target>base)l.addView(a.text("Optional rep unlocked. Keep "+base+" if that feels better.",13,a.LILAC));
   }
   a.button(a.root,"Check how I feel  ›",()->readiness(title,t,ex,goal,targets));
-  a.button(a.root,"Back",()->a.show(0));
+  a.backButton(a.root,"Back",()->a.show(0));
  }
  void readiness(String title,int t,String[] ex,int goal,JSONObject targets){
   a.show(4);a.heading("Before you train");
@@ -105,7 +105,7 @@ final class Guided {
       .setNegativeButton("Pause workout",(d,w)->a.show(0)).show();
    }
   });
-  a.button(a.root,"Back to plan",()->preview(title,t,ex));
+  a.backButton(a.root,"Back to plan",()->preview(title,t,ex));
  }
  void startSession(String title,int t,String[] ex,int goal,JSONObject targets,int fatigue,boolean uncomfortable,int mode){
   SmartPlan.recordCheckIn(a,fatigue);
@@ -211,7 +211,7 @@ final class Guided {
    LinearLayout card=a.panel(a.root,0xff645370);
    card.addView(a.text(dances+" dances · "+danceTime(seconds),24,a.PINK));a.space(card,8);
    card.addView(a.text(WorkoutSlot.danceFeedback(dances,target),16,a.WHITE));
-   a.button(a.root,"Open workout history",()->a.show(2));a.button(a.root,"Back to Fitness",()->a.show(0));
+   a.button(a.root,"Open workout history",()->a.show(2));a.backButton(a.root,"Back to Fitness",()->a.show(0));
   }));
   dialog.show();
  }

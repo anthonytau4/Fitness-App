@@ -61,7 +61,8 @@ final class FitnessDrawer {
             back.setPadding(a.dp(12),0,a.dp(12),0);
             back.setBackground(a.bg(0xff29232c,0xff4d4054,14));
             back.setContentDescription("Go back");back.setFocusable(true);
-            back.setOnClickListener(v->a.goBack());
+            back.setSoundEffectsEnabled(false);
+            back.setOnClickListener(v->{if(a.goBack())a.sparkles.back();});
             LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-2,-2);size.setMarginStart(a.dp(8));
             bar.addView(back,size);
         }
@@ -74,7 +75,7 @@ final class FitnessDrawer {
         overlay=new FrameLayout(a);
         frame.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        View shade=new View(a);shade.setBackgroundColor(0xb7000000);shade.setOnClickListener(v->close());
+        View shade=new View(a);shade.setBackgroundColor(0xb7000000);shade.setSoundEffectsEnabled(false);shade.setOnClickListener(v->{if(close())a.sparkles.back();});
         shade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         overlay.addView(shade,new FrameLayout.LayoutParams(-1,-1));
 
@@ -92,7 +93,8 @@ final class FitnessDrawer {
         heading.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         TextView exit=a.text("×",26,a.WHITE);exit.setGravity(Gravity.CENTER);
         exit.setBackground(a.bg(0xff302735,0xff5e4d66,14));exit.setContentDescription("Close navigation menu");
-        exit.setFocusable(true);exit.setOnClickListener(v->close());
+        exit.setFocusable(true);exit.setSoundEffectsEnabled(false);
+        exit.setOnClickListener(v->{if(close())a.sparkles.back();});
         heading.addView(exit,new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));list.addView(heading);
         section(list,"MAIN");
         route(list,"⌂","Fitness","Health, strength, stamina and focus",FitnessRoutes.HOME,()->a.show(FitnessRoutes.HOME));

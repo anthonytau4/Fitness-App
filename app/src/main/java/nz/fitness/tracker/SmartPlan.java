@@ -131,7 +131,7 @@ final class SmartPlan {
             .setNegativeButton("Keep it on",null).setPositiveButton("Turn off",(dialog,w)->{
                 p.edit().putBoolean("smart_enabled",false).apply();Reminders.schedule(a);a.show(1);
             }).show());
-        a.button(a.root,"Back to schedule",()->a.show(1));
+        a.backButton(a.root,"Back to schedule",()->a.show(1));
     }
     private static CheckBox box(MainActivity a,LinearLayout f,String label,boolean selected){
         CheckBox b=a.soundCheck();b.setText(label);b.setTextColor(a.WHITE);b.setChecked(selected);f.addView(b);return b;

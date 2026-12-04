@@ -11,7 +11,7 @@ public class MainActivity extends Activity {
  }
  void finishStartup(){show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());}
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);permissions.save(b);}
- @Override public void onBackPressed(){if(!goBack())super.onBackPressed();}
+ @Override public void onBackPressed(){if(goBack())sparkles.back();else super.onBackPressed();}
  boolean goBack(){
   if(drawer.close())return true;
   if(permissions.visible()){permissions.finish();return true;}
@@ -122,6 +122,11 @@ public class MainActivity extends Activity {
  }
  LinearLayout panel(LinearLayout parent,int stroke){LinearLayout l=col();l.setPadding(dp(14),dp(14),dp(14),dp(14));l.setBackground(bg(PANEL,stroke,10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);parent.addView(l,lp);return l;}
  TextView button(LinearLayout parent,String s,Runnable action){TextView t=text(s,15,WHITE);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(14),dp(12),dp(14));t.setBackground(bg(0xff272228,0xff514651,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);parent.addView(t,lp);t.setOnClickListener(v->action.run());return t;}
+ TextView backButton(LinearLayout parent,String title,Runnable action){
+  TextView button=button(parent,title,()->{sparkles.back();action.run();});
+  button.setSoundEffectsEnabled(false);
+  return button;
+ }
  void nav(LinearLayout parent){
   LinearLayout r=row();int[] pages=FitnessRoutes.QUICK_TABS;
   for(int i=0;i<pages.length;i++){
@@ -281,7 +286,7 @@ public class MainActivity extends Activity {
   }
   button(root,"Send test workout heads-up",this::testHeadsUp);
   button(root,"Choose workout sound",()->ReminderSound.menu(this));
-  button(root,"Back to Settings",()->show(3));
+  backButton(root,"Back to Settings",()->show(3));
  }
  void testHeadsUp(){
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -409,7 +414,7 @@ public class MainActivity extends Activity {
   Switch prompt=soundSwitch();prompt.setText("Prompt after an unlogged walk");prompt.setTextColor(WHITE);
   prompt.setChecked(p().getBoolean(WalkPrompt.ENABLED,true));walks.addView(prompt);
   prompt.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(WalkPrompt.ENABLED,v).apply();if(!v)WalkPrompt.clear(this);});
-  button(root,"Back to Settings",()->show(3));
+  backButton(root,"Back to Settings",()->show(3));
  }
  void checkInSettings(){
   show(4);heading("Daily check-ins");
@@ -435,7 +440,7 @@ public class MainActivity extends Activity {
   }
   button(root,"Send test check-in now",()->checkInTest(false));
   button(root,"Test in 15 seconds (lock your phone)",()->checkInTest(true));
-  button(root,"Back to settings",()->show(3));
+  backButton(root,"Back to settings",()->show(3));
  }
  void checkInTest(boolean delayed){
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){

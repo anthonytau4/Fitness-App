@@ -1,5 +1,6 @@
 """Generate the original Fitness in-app cues; standard library only."""
 import math
+import random
 import struct
 import wave
 from pathlib import Path
@@ -36,18 +37,32 @@ def encode(name, notes):
         f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
         f.writeframes(pcm)
 
+def encode_control(name, duration, start_hz, end_hz, peak):
+    """A small mechanical transient with a short, damped body; not a chime."""
+    rng = random.Random(26)
+    samples = []
+    phase = 0.0
+    low = 0.0
+    for i in range(round(duration * RATE)):
+        t = i / RATE
+        noise = rng.uniform(-1, 1)
+        low += .38 * (noise - low)
+        frequency = end_hz + (start_hz - end_hz) * math.exp(-t / .011)
+        phase += math.tau * frequency / RATE
+        edge = min(1, t / .0016) * min(1, (duration - t - 1/RATE) / .008)
+        body = (.80 * math.sin(phase) + .20 * math.sin(2.08 * phase)) * math.exp(-t / .009)
+        click = (noise - low) * .35 * math.exp(-t / .003)
+        samples.append(max(0, edge) * (body + click))
+    gain = peak / max(abs(sample) for sample in samples)
+    pcm = struct.pack("<" + "h" * len(samples), *(round(gain * sample) for sample in samples))
+    with wave.open(str(OUT / (name + ".wav")), "wb") as f:
+        f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        f.writeframes(pcm)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for name, notes in CUES.items():
         encode(name, notes)
-    # A rounded, short tick, with no abrupt edges. Lower peak than the celebration cues.
-    length = round(.044 * RATE)
-    samples = []
-    for i in range(length):
-        t = i / RATE
-        env = min(1, t / .0035) * min(1, max(0, (.043 - t) / .009)) * math.exp(-t / .010)
-        samples.append(round(6200 * env * (.78 * math.sin(math.tau * 540 * t) +
-                                           .22 * math.sin(math.tau * 1030 * t))))
-    with wave.open(str(OUT / "sparkle_tap.wav"), "wb") as f:
-        f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-        f.writeframes(struct.pack("<" + "h" * length, *samples))
+    encode_control("sparkle_tap", .036, 1080, 840, 6500)
+    encode_control("sparkle_back", .057, 860, 510, 5900)

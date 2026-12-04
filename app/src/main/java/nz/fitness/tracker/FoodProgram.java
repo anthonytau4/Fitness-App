@@ -50,7 +50,7 @@ final class FoodProgram {
         dateButton(row,"‹","Previous day",.8f,()->move(day.minusDays(1)));
         dateButton(row,title(day),"Pick a date, "+title(day),2.8f,this::datePicker);
         dateButton(row,"›","Next day",.8f,()->move(day.plusDays(1)));dateCard.addView(row);
-        if(!day.equals(LocalDate.now()))a.button(dateCard,"Back to today",()->move(LocalDate.now()));
+        if(!day.equals(LocalDate.now()))a.backButton(dateCard,"Back to today",()->move(LocalDate.now()));
         JSONArray raw=read(day);ArrayList<JSONObject> sorted=new ArrayList<>();
         for(int i=0;i<raw.length();i++){JSONObject item=raw.optJSONObject(i);if(item!=null)sorted.add(item);}
         sorted.sort(Comparator.comparingInt(x->x.optInt("minute",720)));

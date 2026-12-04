@@ -37,7 +37,7 @@ final class CardioSession {
             edit.apply();if(SmartPlan.enabled(a))Reminders.schedule(a);
             choose(title,run,mode,fatigue,min,steps);
         });
-        a.button(a.root,"Back to Fitness",()->a.show(0));
+        a.backButton(a.root,"Back to Fitness",()->a.show(0));
     }
     private int[] prior(boolean run,boolean stepMode){
         JSONArray logs=Store.logs(a);int achieved=0, last=0, sample=0;
@@ -215,8 +215,8 @@ final class CardioSession {
         if(cadence!=null&&cadence.length()>0)chart(a.root,cadence,log.optLong("seconds"),"Step cadence","steps/min");
         else if(!hasGps)a.root.addView(a.text("No GPS or step samples to graph for this workout.",14,a.MUTED));
         photoCard(log);
-        a.button(a.root,"Back to workout history",()->a.show(2));
-        a.button(a.root,"Back to Fitness",()->a.show(0));
+        a.backButton(a.root,"Back to workout history",()->a.show(2));
+        a.backButton(a.root,"Back to Fitness",()->a.show(0));
     }
     private static boolean gpsSummary(JSONObject log){JSONArray speed=log.optJSONArray("speedSeries");return speed!=null&&speed.length()>0;}
     private void chart(LinearLayout parent,JSONArray points,long seconds,String title,String unit){
