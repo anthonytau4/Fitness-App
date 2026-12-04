@@ -30,7 +30,6 @@ final class Wellness {
     Wellness(MainActivity activity) { a = activity; }
     private SharedPreferences p() { return a.p(); }
     int water(LocalDate d) { return p().getInt("water_ml_" + d, 0); }
-    int sleep(LocalDate d) { return p().getInt("sleep_minutes_" + d, 0); }
     private int moveGoal() { return p().getInt("wellness_move_goal", 20); }
     private int waterGoal() { return p().getInt("wellness_water_goal", 0); }
     void unmount() { stepsText = null; rings = null; }
@@ -77,16 +76,12 @@ final class Wellness {
                 + (goal > 0 ? " · Goal " + n(goal) + " mL" : ""), 15, WATER));
         a.trackingControls(card);
         a.button(card, "View activity trends", () -> { day = LocalDate.now(); a.show(PAGE); });
-        a.button(card, "Edit daily goals", this::goals);
+        a.button(card, "Water & workout targets", this::goals);
         a.space(a.root, 4);
         LinearLayout quick = a.panel(a.root, 0);
         quick.addView(a.text("QUICK LOG", 12, a.LILAC));
         pair(quick, a.button(quick, "+250 mL water", () -> addWater(250, FitnessRoutes.HEALTH)),
-             a.button(quick, "Log sleep", () -> editSleep(LocalDate.now(), FitnessRoutes.HEALTH)));
-        if (sleep(now) > 0) {
-            a.space(quick, 8);
-            quick.addView(a.text("Last night · " + duration(sleep(now)) + " reported", 14, a.MUTED));
-        }
+             a.button(quick, "Log sleep", () -> a.sleepCheck.edit(LocalDate.now(), FitnessRoutes.HEALTH)));
         refresh();
     }
     private void pair(LinearLayout container, View first, View second) {
@@ -109,18 +104,17 @@ final class Wellness {
     }
     private void goals() {
         LinearLayout form = a.form();
-        EditText steps = a.field(form, "Steps per day", "" + Store.goal(a), true);
         EditText move = a.field(form, "Logged workout minutes per day", "" + moveGoal(), true);
         int goal = waterGoal();
         EditText water = a.field(form, "Water goal in mL (optional)", goal == 0 ? "" : "" + goal, true);
-        form.addView(a.text("These are your own tracking goals, not health recommendations.", 14, a.MUTED));
-        AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Daily goals").setView(a.wrap(form))
+        form.addView(a.text("These are personal tracking targets and do not change your level.", 14, a.MUTED));
+        AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Water & workout targets").setView(a.wrap(form))
                 .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
         dialog.setOnShowListener(v -> dialog.getButton(-1).setOnClickListener(w -> {
-            int st = checked(steps, 1, 100000), mt = checked(move, 1, 1440);
+            int mt = checked(move, 1, 1440);
             int wt = water.getText().toString().trim().isEmpty() ? 0 : checked(water, 1, WATER_CAP);
-            if (st < 0 || mt < 0 || wt < 0) return;
-            p().edit().putInt("goal", st).putInt("wellness_move_goal", mt).putInt("wellness_water_goal", wt).apply();
+            if (mt < 0 || wt < 0) return;
+            p().edit().putInt("wellness_move_goal", mt).putInt("wellness_water_goal", wt).apply();
             dialog.dismiss(); a.show(FitnessRoutes.HEALTH);
         }));
         dialog.show();
@@ -155,24 +149,6 @@ final class Wellness {
         }));
         dialog.show();
     }
-    private void editSleep(LocalDate d, int page) {
-        LinearLayout form = a.form();
-        form.addView(a.text("Estimate the sleep that ended on " + date(d) + ". This is a manual log, not a sensor reading.", 14, a.MUTED));
-        a.space(form, 8);
-        int saved = sleep(d);
-        EditText hours = a.field(form, "Hours", saved > 0 ? "" + saved / 60 : "", true);
-        EditText mins = a.field(form, "Extra minutes", "" + saved % 60, true);
-        AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Log sleep").setView(a.wrap(form)).setNegativeButton("Cancel", null)
-            .setNeutralButton("Clear entry", (v,w) -> { p().edit().remove("sleep_minutes_" + d).apply(); a.show(page); })
-            .setPositiveButton("Save", null).create();
-        dialog.setOnShowListener(v -> dialog.getButton(-1).setOnClickListener(w -> {
-            int h = checked(hours, 0, 24), m = checked(mins, 0, 59);
-            if (h < 0 || m < 0) return;
-            if (h * 60 + m < 1 || h * 60 + m > 1440) { hours.setError("Enter a duration up to 24 hours"); return; }
-            p().edit().putInt("sleep_minutes_" + d, h * 60 + m).apply(); dialog.dismiss(); a.show(page);
-        }));
-        dialog.show();
-    }
     void trends() {
         LocalDate today = LocalDate.now(), first = today.minusDays(range - 1L);
         int selected = WellnessMath.dayIndex(first, day, range);
@@ -202,7 +178,7 @@ final class Wellness {
                 case 0 -> p().contains("steps_" + d) ? p().getInt("steps_" + d, 0) : -1;
                 case 1 -> seconds[i] > 0 ? seconds[i] / 60.0 : -1;
                 case 2 -> water(d) > 0 ? water(d) : -1;
-                case 3 -> sleep(d) > 0 ? sleep(d) : -1;
+                case 3 -> a.sleepCheck.has(d) ? a.sleepCheck.minutes(d) : -1;
                 default -> a.food.known(food, "protein") > 0 ? a.food.protein(food) : -1;
             };
             if (values[i] >= 0) { days++; sum += values[i]; }
@@ -228,9 +204,9 @@ final class Wellness {
                 (p().contains("steps_" + day) ? n(p().getInt("steps_" + day, 0)) + " steps" : "No steps recorded") + "\n" +
                 (seconds[selected] > 0 ? duration(seconds[selected] / 60) + " logged workout time" : "No workout time recorded") + "\n" +
                 (water(day) > 0 ? n(water(day)) + " mL water" : "No water logged") + "\n" +
-                (sleep(day) > 0 ? duration(sleep(day)) + " sleep · Self-reported" : "No sleep logged") + "\n" +
+                a.sleepCheck.summary(day) + "\n" +
                 (a.food.known(food, "protein") > 0 ? Shakes.grams(a.food.protein(food)) + " protein" : "No protein logged"), 15, a.WHITE));
-        pair(detail, a.button(detail, "Edit water", () -> editWater(day)), a.button(detail, "Edit sleep", () -> editSleep(day, PAGE)));
+        pair(detail, a.button(detail, "Edit water", () -> editWater(day)), a.button(detail, "Edit sleep", () -> a.sleepCheck.edit(day, PAGE)));
         a.button(detail, "Open workout history", () -> a.show(2));
     }
     private String display(double value) {

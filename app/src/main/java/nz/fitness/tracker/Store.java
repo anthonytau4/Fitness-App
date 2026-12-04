@@ -4,7 +4,7 @@ final class Store {
  static android.content.SharedPreferences p(Context c){return c.getSharedPreferences("fitness",0);}
  static String day(){return LocalDate.now().toString();}
  static int steps(Context c){return p(c).getInt("steps_"+day(),0);}
- static int goal(Context c){return p(c).getInt("goal",5000);}
+ static int goal(Context c){return p(c).getInt("goal",Progression.STARTER_STEPS);}
  static String[] days={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
  static String[] defaults={"Full body","Walking / cardio","Rest","Full body","Line dancing","Mobility","Rest"};
  static String plan(Context c,int d){return p(c).getString("plan"+d,defaults[d]);}

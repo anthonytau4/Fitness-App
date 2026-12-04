@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.18 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.19 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
@@ -9,7 +9,7 @@
 - **Stamina** puts walking, running, line dancing, mobility and your own stamina check-ins together.
 - **Focus** offers a silent 2-, 5- or 10-minute meditation timer with pause and resume. Finished sessions are only added to History when you save them. It doesn’t rate mood or mental health.
 
-Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
+The four sections use individually drawn pastel squircle icons and gradient cards. Fitness, Schedule and Food are quick tabs. Open the hamburger menu anywhere to reach Activity trends, History, Progress photos, Profile, Walking nudge settings or Settings. The menu button gets a pink dot for unread History or Settings alerts. The separate Activity trends page no longer shares a route with Android permission setup.
 
 ## Today and activity trends
 
@@ -22,6 +22,12 @@ The [Samsung Health NZ overview](https://www.samsung.com/nz/apps/samsung-health/
 ## Sparkle sounds
 
 Fitness plays three original, short in-app cues: a water drop on quick water logs, a workout chime on saving a session, and a brighter sparkle when you reach a goal (daily steps while Fitness is open, your water goal, a run/walk goal or a dance count target). The step sound is limited to once per day and doesn’t replay for steps counted while Fitness was closed. Use **Settings → Sparkle sounds** to preview or turn them off. Playback follows Android sound controls and skips Silent, Vibrate and Do Not Disturb; reminders and rest-timer notifications are unchanged. A much quieter, 44 ms tick plays on Fitness buttons, tabs and common form controls, not on scrolling or typing. The **Soft tap sounds** switch and preview are separate from the workout, water and goal sounds. The bundled cues can be regenerated with `python3 tools/generate_sparkles.py`.
+
+## Sleep and recovery
+
+In **Health → Sleep & recovery**, use the 15-minute sleep slider and optional rested slider. You can also enter bedtime and wake time to estimate time in bed across midnight, then adjust for time awake. Sleep belongs to the day you woke; earlier entries remain editable in Trends. Entries stay on-device and are self-reported, not inferred from sensors. The rest suggestion uses the entered duration, recent short nights and how you said you felt; it never grades your health, changes a workout or advances your level. It also appears alongside the separate pre-workout exhaustion check. [CDC sleep guidance](https://www.cdc.gov/sleep/about/) distinguishes sleep duration from how rested you feel; the app’s training suggestions are optional, not medical advice.
+
+The Walking level and +100-step challenges are earned through tracked steps. The daily step target picker offers the starter target and the highest earned target; any previously set custom target stays until you choose to replace it. Water/workout references, the sleep log and the rested slider do not grant XP.
 
 ## In-app tab alerts
 
@@ -106,7 +112,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -121,6 +127,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.SparkleGoalsTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.WalkNudgeMathTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.TabAlertRulesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.FitnessRoutesTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.SleepRecoveryTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

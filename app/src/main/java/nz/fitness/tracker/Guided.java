@@ -77,6 +77,7 @@ final class Guided {
    }
    public void afterTextChanged(android.text.Editable e){}
   });
+  a.sleepCheck.workoutHint(card);
   long last=a.shakes.latest();
   if(last>0)card.addView(a.text("Last shake: "+Shakes.elapsed(System.currentTimeMillis(),last)
     +". The timer tracks time, not when you’re ready to train.",14,a.MUTED));
