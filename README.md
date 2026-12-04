@@ -1,42 +1,32 @@
-# Fitness — native Android app project (v0.2)
-Native Android Java project, with the supplied three-dot motion-trail icon and a dark fitness interface. **This is source code, not a compiled APK.** Android SDK/Gradle binaries were not available, and network downloads failed. Java syntax was checked for parser errors and XML was parsed; Android API compilation and device tests are outstanding.
+# Fitness for Android
 
-## Build an installable debug APK
-- Open the project folder in Android Studio, install Android SDK Platform 35, and sync Gradle (Android Gradle Plugin 8.7.3, JDK 17, Gradle 8.9).
-- Build APK(s) in the Build menu, or run `gradle :app:assembleDebug`.
-- Output: `app/build/outputs/apk/debug/app-debug.apk`. Gradle signs the debug APK automatically.
-- Alternative: put the project contents (including hidden `.github`) in a new private GitHub repository. The included Actions workflow `Build Android APK` runs on push or manually. After a successful run, download the `Fitness-APK` artifact from that run and extract the APK. This workflow has not been run here. No GitHub repository has been created or modified.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.4 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
-## Implemented in source
-- Local profile name, circular photo, private progress pictures, and edit settings.
-- First-launch 26-exercise optional working-weight calibration (kg), with editable saved values and last actual weight carried forward. No guessed maximum loads.
-- Editable weekly schedule, full-body default and rest days, chest/triceps, back/biceps, legs/core, shoulders/arms, cardio, dancing, focus and mobility templates.
-- Workout preview and set-by-set player (2 sets of 10 as conservative example targets), actual repetitions and kg, skip set, 90-second rest countdown, rest adjustment and skip, resume later and partial session saving. Timed activities have a 10-minute countdown and manual duration log. No automatic rep detection.
-- Saved session state, local workout records, manual stamina, simple logged-session-based fitness progression.
-- Step counter/detector using Android health foreground service, daily counts and milestones. Tracking starts by explicit user action.
-- Android reminder notifications with Start Workout deep link, test notification, optional exact-alarm settings, rest-complete alarms, weekly reminder rescheduling after reboot/time changes. Permission denial is handled for steps/notifications; exact timing depends on OS and permission.
-- Offline storage: SharedPreferences and internal photo files; no internet permission.
+## Live steps
 
-## Limitations and remaining tests
-- No Android SDK compilation or physical-device test has been performed. The workflow is a build recipe, not a verified build.
-- Android can delay notifications, particularly inexact alarms or when battery restrictions are enabled; force-stop disables work. Rest timer uses stored wall-clock deadlines, so changing the device clock may alter timing. Reboot restores weekly reminders but not outstanding rest alarms. The timer itself resumes from the saved deadline on opening the app.
-- A supported step sensor and activity permission are required. Updates may be batched; first reading is baseline. No historical backfill; a daily boundary may lose steps between samples. Tracking may need manual restart after reboot. No GPS, Health Connect, sleep, heart rate, or calorie tracking in this version.
-- Profile photo is centre-cropped. No crop editor, advanced plan optimizer, custom exercise ordering, automatic weight increases, snooze action, or complete nutrition database yet. Some features from the previous master specification are therefore not implemented.
-- Starter routines and repetition targets are illustrative, not individualized medical advice; use light comfortable loads and stop for pain. Progress levels are game mechanics, not medical scores.
+1. Open **Fitness → Today’s steps → Start step tracking**.
+2. Allow **Physical activity** on Android 10+. Allow notifications if you want the count and Stop button in the notification shade.
+3. Carry your phone as you walk. The ring refreshes for each event from Android’s step detector. If the phone only offers a step counter, the total updates in batches.
+4. Tap **Stop tracking** from the app or the notification to stop. The total is saved by date. The first cumulative reading establishes a baseline; there is no count for time before tracking started.
 
-## Physical device checklist
-1. Fresh install: complete or skip initial calibration, reopen and edit weights, import profile photo; verify persistence.
-2. Grant and deny permissions; start step tracking, walk a counted 100-step route and repeat with screen locked. Check actual count, daily milestone and tracking stop.
-3. Set a workout reminder a few minutes ahead; lock screen, tap Start Workout, verify correct day routine. Test exact alarm permission and denial.
-4. Complete a set with changed reps/load, verify rest starts, adjust rest and lock screen; confirm rest notification and next set. Resume after process recreation. Test skip, partial save and completed summary.
-5. Verify weekly changes, reboot, daylight savings, notification toggle, and no fabricated stats. Check Samsung Android screen sizes and edge-to-edge behavior.
+A wake-up sensor is preferred where available. On phones that only expose a non-wake-up sensor, updates may be delayed or missed when the phone sleeps. A counter-only batch is recorded on the date of its final step. Tracking may need to be restarted after a reboot or force-stop. No GPS or internet permission is required.
 
-## Direct Android download
+## Also included
 
-Download [Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) directly. This APK was built with Android SDK 35 and its signature was verified. The build workflow is present for future builds. This is a debug-signed build for Android 8.0 or newer. The repository contains source files, not a source ZIP.
+- Editable weekly workout schedule, machine weight setup, guided sets and rest timers.
+- Workout reminders with a routine shortcut, test notifications, and optional exact-alarm permission.
+- Local food log with a calorie ring, seven-day history, and an optional reference you set yourself. Rep targets follow your workout goal, not calorie intake.
+- Local workout history, self-reported stamina, profile, and progress photos.
 
-## Version 0.3
+## Build and test
 
-- Food log records meals and calories on-device, with a seven-day view and an optional reference you set yourself.
-- Rep coach sets a starting range by training goal. Calories never change rep targets.
-- Settings can send a test workout reminder immediately or after 15 seconds so you can lock the phone. Inexact reminders may arrive late.
+Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle :app:assembleDebug`. A build signed with a different key cannot update the published APK in place. The signing key is not in the repository.
+
+Run the pure Java sensor accounting test:
+
+```sh
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/StepSession.java tests/StepSessionTest.java
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
+```
+
+On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

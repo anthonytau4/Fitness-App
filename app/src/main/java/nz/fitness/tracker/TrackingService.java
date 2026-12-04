@@ -1,10 +1,184 @@
 package nz.fitness.tracker;
-import android.app.*;import android.content.*;import android.hardware.*;import android.os.*;import android.content.pm.ServiceInfo;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
 public class TrackingService extends Service implements SensorEventListener {
- SensorManager sm;Sensor sensor;Handler h=new Handler(Looper.getMainLooper());long lastNotify=0; boolean registered;
- public void onCreate(){super.onCreate();Notices.channels(this);sm=getSystemService(SensorManager.class);sensor=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);if(sensor==null)sensor=sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);}
- public int onStartCommand(Intent intent,int flags,int id){if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)!=0){stopSelf();return START_NOT_STICKY;}if(sensor==null){Store.p(this).edit().putBoolean("tracking",false).apply();stopSelf();return START_NOT_STICKY;}Notification n=Notices.make(this,"tracking","Fitness • Live activity",Store.steps(this)+" steps today",true);if(Build.VERSION.SDK_INT>=34)startForeground(10,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);else startForeground(10,n);if(!registered){registered=sm.registerListener(this,sensor,SensorManager.SENSOR_DELAY_NORMAL);if(!registered){stopSelf();return START_NOT_STICKY;}}Store.p(this).edit().putBoolean("tracking",true).apply();h.removeCallbacks(tick);h.post(tick);return START_STICKY;}
- Runnable tick=new Runnable(){public void run(){getSystemService(NotificationManager.class).notify(10,Notices.make(TrackingService.this,"tracking","Fitness • Live activity",Store.steps(TrackingService.this)+" steps today",true));h.postDelayed(this,60000);}};
- public void onSensorChanged(SensorEvent e){android.content.SharedPreferences p=Store.p(this);String day=Store.day();int old=Store.steps(this),delta=0;android.content.SharedPreferences.Editor edit=p.edit();if(e.sensor.getType()==Sensor.TYPE_STEP_COUNTER){long now=(long)e.values[0],prev=p.getLong("sensor_last",-1);int boot=android.provider.Settings.Global.getInt(getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-1);if(prev>=0&&p.getInt("sensor_boot",-2)==boot&&now>=prev&&day.equals(p.getString("sensor_day","")))delta=(int)Math.min(Integer.MAX_VALUE,now-prev);edit.putLong("sensor_last",now).putInt("sensor_boot",boot).putString("sensor_day",day);}else delta=1;int count=old+delta;edit.putInt("steps_"+day,count).apply();if(p.getBoolean("milestones",true)){int goal=Store.goal(this);if(old<goal&&count>=goal&&!p.getBoolean("hit_"+day,false)){p.edit().putBoolean("hit_"+day,true).apply();Notices.send(this,"milestones",11,"Daily goal reached",count+" steps recorded today.");}}if(SystemClock.elapsedRealtime()-lastNotify>10000){lastNotify=SystemClock.elapsedRealtime();getSystemService(NotificationManager.class).notify(10,Notices.make(this,"tracking","Fitness • Live activity",count+" steps today",true));}}
- public void onAccuracyChanged(Sensor s,int a){} public IBinder onBind(Intent i){return null;}public void onDestroy(){h.removeCallbacks(tick);sm.unregisterListener(this);Store.p(this).edit().putBoolean("tracking",false).apply();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    private static final String STOP = "nz.fitness.tracker.STOP_STEPS";
+    private static final int NOTICE_ID = 10;
+    private static Sensor activeSensor; // Service and Activity both run on the main thread.
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SensorManager manager;
+    private StepSession session;
+    private String noticeDay;
+    private int noticeSteps = -1;
+    private long lastNoticeAt;
+
+    static boolean running() { return activeSensor != null; }
+    static boolean liveDetector() {
+        return running() && activeSensor.getType() == Sensor.TYPE_STEP_DETECTOR;
+    }
+    static boolean wakesPhone() { return running() && activeSensor.isWakeUpSensor(); }
+
+    private static List<Sensor> candidates(Context context) {
+        SensorManager sm = context.getSystemService(SensorManager.class);
+        List<Sensor> sensors = new ArrayList<>(4);
+        if (sm == null) return sensors;
+        for (int type : new int[]{Sensor.TYPE_STEP_DETECTOR, Sensor.TYPE_STEP_COUNTER}) {
+            for (boolean wake : new boolean[]{true, false}) {
+                Sensor sensor = sm.getDefaultSensor(type, wake);
+                if (sensor != null && !sensors.contains(sensor)) sensors.add(sensor);
+            }
+        }
+        return sensors;
+    }
+
+    static boolean supported(Context context) { return !candidates(context).isEmpty(); }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        manager = getSystemService(SensorManager.class);
+        Notices.channels(this);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int id) {
+        if (intent != null && STOP.equals(intent.getAction())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        // Enter foreground even if permissions changed between the tap and service start.
+        try {
+            Notification initial = notification("Starting step tracking…");
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTICE_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
+            } else {
+                startForeground(NOTICE_ID, initial);
+            }
+        } catch (SecurityException ex) {
+            return fail("Allow Physical activity to track steps.");
+        }
+        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+                != PackageManager.PERMISSION_GRANTED) {
+            return fail("Allow Physical activity to track steps.");
+        }
+        if (!running()) {
+            long started = SystemClock.elapsedRealtimeNanos();
+            for (Sensor sensor : candidates(this)) {
+                // No deliberate batching. Exactly one sensor can contribute to the daily total.
+                if (manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 0)) {
+                    session = new StepSession(sensor.getType() == Sensor.TYPE_STEP_DETECTOR, started);
+                    activeSensor = sensor;
+                    break;
+                }
+            }
+        }
+        if (!running()) return fail("Android couldn’t start a step sensor on this phone.");
+        Store.p(this).edit().remove("tracking_error").putBoolean("tracking", true).apply();
+        noticeSteps = -1;
+        updateNotification.run();
+        return START_STICKY;
+    }
+
+    private int fail(String reason) {
+        Store.p(this).edit().putString("tracking_error", reason).putBoolean("tracking", false).apply();
+        stopSelf();
+        return START_NOT_STICKY;
+    }
+
+    private Notification notification(String label) {
+        Intent stop = new Intent(this, TrackingService.class).setAction(STOP);
+        PendingIntent stopIntent = PendingIntent.getService(this, 10, stop,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, "tracking")
+                .setSmallIcon(android.R.drawable.ic_menu_directions)
+                .setContentTitle("Fitness · Step tracking")
+                .setContentText(label)
+                .setContentIntent(Notices.open(this))
+                .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,
+                        "Stop", stopIntent).build())
+                .build();
+    }
+
+    private final Runnable updateNotification = new Runnable() {
+        @Override public void run() {
+            handler.removeCallbacks(this);
+            if (!running()) return;
+            String day = Store.day();
+            int steps = Store.steps(TrackingService.this);
+            if (steps != noticeSteps || !day.equals(noticeDay)) {
+                getSystemService(NotificationManager.class).notify(NOTICE_ID,
+                        notification(String.format(java.util.Locale.getDefault(), "%,d steps today", steps)));
+                noticeDay = day;
+                noticeSteps = steps;
+                lastNoticeAt = SystemClock.elapsedRealtime();
+            }
+            handler.postDelayed(this, 60_000);
+        }
+    };
+
+    @Override public void onSensorChanged(SensorEvent event) {
+        if (event.sensor != activeSensor || session == null || event.values.length == 0) return;
+        int delta = session.accept(event.timestamp, event.values[0]);
+        if (delta <= 0) return;
+        long elapsed = SystemClock.elapsedRealtimeNanos();
+        // Late detector events are credited to the day of the step, not callback delivery.
+        // A counter-only batch has one timestamp: Android doesn't supply individual times.
+        String day = StepSession.eventDay(event.timestamp, elapsed, System.currentTimeMillis(),
+                ZoneId.systemDefault());
+        SharedPreferences prefs = Store.p(this);
+        String key = "steps_" + day;
+        int previous = prefs.getInt(key, 0);
+        int count = (int) Math.min(Integer.MAX_VALUE, (long) previous + delta);
+        int goal = Store.goal(this);
+        boolean today = day.equals(Store.day());
+        boolean goalHit = today && prefs.getBoolean("milestones", true) &&
+                previous < goal && count >= goal && !prefs.getBoolean("hit_" + day, false);
+        SharedPreferences.Editor edit = prefs.edit().putInt(key, count);
+        if (goalHit) edit.putBoolean("hit_" + day, true);
+        edit.apply();
+        if (goalHit) Notices.send(this, "milestones", 11, "Daily goal reached", count + " steps recorded today.");
+        if (today) {
+            // Ring updates via preferences immediately; the notification follows within 2 seconds.
+            handler.removeCallbacks(updateNotification);
+            long wait = Math.max(0, 2_000 - (SystemClock.elapsedRealtime() - lastNoticeAt));
+            handler.postDelayed(updateNotification, wait);
+        }
+    }
+
+    @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onDestroy() {
+        handler.removeCallbacks(updateNotification);
+        if (manager != null) manager.unregisterListener(this);
+        activeSensor = null;
+        session = null;
+        Store.p(this).edit().putBoolean("tracking", false).apply();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
 }
