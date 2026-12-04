@@ -30,3 +30,7 @@ Native Android Java project, with the supplied three-dot motion-trail icon and a
 3. Set a workout reminder a few minutes ahead; lock screen, tap Start Workout, verify correct day routine. Test exact alarm permission and denial.
 4. Complete a set with changed reps/load, verify rest starts, adjust rest and lock screen; confirm rest notification and next set. Resume after process recreation. Test skip, partial save and completed summary.
 5. Verify weekly changes, reboot, daylight savings, notification toggle, and no fabricated stats. Check Samsung Android screen sizes and edge-to-edge behavior.
+
+## Direct Android download
+
+Once the build passes, download [Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/releases/download/fitness-v0.2/Fitness-App.apk) from the GitHub release. This is a debug-signed build for Android 8.0 or newer. The repository contains source files, not a source ZIP.

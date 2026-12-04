@@ -1,0 +1,7 @@
+package nz.fitness.tracker;
+import android.app.*;import android.content.*;import java.time.*;
+public class Reminders extends BroadcastReceiver {
+ static PendingIntent pending(Context c,int day){return PendingIntent.getBroadcast(c,100+day,new Intent(c,Reminders.class).setAction("fitness.reminder").putExtra("day",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+ static void schedule(Context c){AlarmManager am=c.getSystemService(AlarmManager.class);for(int d=0;d<7;d++){PendingIntent pi=pending(c,d);am.cancel(pi);if(!Store.p(c).getBoolean("reminders",true)||!Store.p(c).getBoolean("enabled"+d,true)||Store.plan(c,d).trim().equalsIgnoreCase("Rest"))continue;ZonedDateTime now=ZonedDateTime.now();ZonedDateTime next=now.with(java.time.temporal.TemporalAdjusters.nextOrSame(DayOfWeek.of(d+1))).withHour(Store.p(c).getInt("hour"+d,18)).withMinute(Store.p(c).getInt("minute"+d,0)).withSecond(0).withNano(0);if(!next.isAfter(now))next=next.plusWeeks(1);if(android.os.Build.VERSION.SDK_INT<31||am.canScheduleExactAlarms())am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next.toInstant().toEpochMilli(),pi);else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next.toInstant().toEpochMilli(),pi);}}
+ public void onReceive(Context c,Intent i){if("fitness.reminder".equals(i.getAction())){int d=i.getIntExtra("day",-1);if(d>=0&&d<7&&Store.p(c).getBoolean("reminders",true)&&Store.p(c).getBoolean("enabled"+d,true))Notices.workout(c,d);}schedule(c);}
+}

@@ -1,0 +1,62 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fitness-apk-main
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle --no-daemon assembleDebug
+      - name: Verify and stage signed APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Fitness-App.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Fitness-App.apk
+          (cd dist && sha256sum Fitness-App.apk > Fitness-App.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fitness-APK
+          path: dist/
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Fitness-APK
+          path: dist
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view fitness-v0.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view fitness-v0.2 --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create fitness-v0.2 dist/Fitness-App.apk dist/Fitness-App.apk.sha256 \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fitness App 0.2" \
+              --notes "Debug-signed Android build (Android 8.0+). Download Fitness-App.apk directly; no ZIP is needed. This is not a Google Play release."
+          fi
