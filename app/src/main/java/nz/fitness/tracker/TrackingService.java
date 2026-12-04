@@ -31,6 +31,10 @@ public class TrackingService extends Service implements SensorEventListener {
     private static Sensor activeSensor; // Service and Activity both run on the main thread.
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SensorManager manager;
+    private WalkingNudge nudge;
+    static void requestStop(Context context) {
+        context.startService(new Intent(context, TrackingService.class).setAction(STOP));
+    }
     private StepSession session;
     private MotionSteps motionSteps;
     private final UnloggedWalk unlogged=new UnloggedWalk();
@@ -83,24 +87,34 @@ public class TrackingService extends Service implements SensorEventListener {
         super.onCreate();
         manager = getSystemService(SensorManager.class);
         Notices.channels(this);
+        WalkingNudge.channel(this);
+        nudge = new WalkingNudge(this);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        if (intent != null && STOP.equals(intent.getAction())) {
+        String action = intent == null ? null : intent.getAction();
+        if (WalkingNudge.OFF.equals(action)) {
+            Store.p(this).edit().putBoolean(WalkingNudge.PREF, false).apply();
+            WalkingNudge.clearPrompt(this);
+            if (running()) return START_STICKY;
             stopSelf();
             return START_NOT_STICKY;
         }
-        // Enter foreground even if permissions changed between the tap and service start.
-        try {
-            Notification initial = notification("Starting step tracking…");
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(NOTICE_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
-            } else {
-                startForeground(NOTICE_ID, initial);
-            }
-        } catch (SecurityException ex) {
-            return fail("Allow Physical activity to track steps.");
+        boolean stop = STOP.equals(action);
+        if (stop) resetTracking();
+        if (WalkingNudge.ARM.equals(action) && running()) return START_STICKY;
+        boolean watch = stop || WalkingNudge.ARM.equals(action) ||
+                (intent == null && !Store.p(this).getBoolean("tracking", false));
+        if (watch) {
+            if (!WalkingNudge.allowed(this)) { stopSelf(); return START_NOT_STICKY; }
+            try { foreground(WalkingNudge.status(this)); }
+            catch (SecurityException ex) { stopSelf(); return START_NOT_STICKY; }
+            if (!nudge.start()) { stopSelf(); return START_NOT_STICKY; }
+            Store.p(this).edit().putBoolean("tracking", false).remove("tracking_error").apply();
+            return START_STICKY;
         }
+        try { foreground(notification("Starting step tracking…")); }
+        catch (SecurityException ex) { return fail("Allow Physical activity to track steps."); }
         if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)
                 != PackageManager.PERMISSION_GRANTED) {
             return fail("Allow Physical activity to track steps.");
@@ -120,12 +134,19 @@ public class TrackingService extends Service implements SensorEventListener {
             }
         }
         if (!running()) return fail("Android couldn’t start a step sensor on this phone.");
+        nudge.close();
+        WalkingNudge.clearPrompt(this);
         if (intent != null && BOOST.equals(intent.getAction())) enableBoost();
         updateMotionListener();
         Store.p(this).edit().remove("tracking_error").putBoolean("tracking", true).apply();
         noticeSteps = -1;
         updateNotification.run();
         return START_STICKY;
+    }
+
+    private void foreground(Notification notice) {
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTICE_ID, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
+        else startForeground(NOTICE_ID, notice);
     }
 
     private void enableBoost() {
@@ -270,7 +291,7 @@ public class TrackingService extends Service implements SensorEventListener {
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     @Override public IBinder onBind(Intent intent) { return null; }
 
-    @Override public void onDestroy() {
+    private void resetTracking() {
         handler.removeCallbacks(updateNotification);
         handler.removeCallbacks(finishWalk);
         stopService(new Intent(this,TravelGpsService.class));
@@ -282,7 +303,17 @@ public class TrackingService extends Service implements SensorEventListener {
         boostUntil = 0;
         activeSensor = null;
         session = null;
+        motionSensor = null;
+        motionSteps = null;
+        lastMovement = lastMotionSample = 0;
+        motionX = motionY = motionZ = 0;
+        unlogged.clear();
         Store.p(this).edit().putBoolean("tracking", false).apply();
+    }
+    @Override public void onDestroy() {
+        nudge.close();
+        WalkingNudge.clearPrompt(this);
+        resetTracking();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

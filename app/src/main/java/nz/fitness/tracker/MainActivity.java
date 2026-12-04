@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
   long boost=TrackingService.boostUntil-SystemClock.elapsedRealtime();
   String status=running?TrackingService.sourceLabel()+
     (boost>0?" · Screen-off boost on":TrackingService.wakesPhone()?"":" · May pause while asleep"):
-    starting?"Starting phone sensor…":p().getString("tracking_error","Off · only counts while tracking is on");
+    starting?"Starting phone sensor…":WalkingNudge.watching()?"Counting off · walking nudges on":p().getString("tracking_error","Off · only counts while tracking is on");
   if(p().getBoolean(TravelGpsService.PREF,false))status+="\n"+TravelGpsService.status(this);
   if(!status.contentEquals(trackingStatus.getText()))trackingStatus.setText(status);
   String action=running?"Stop tracking":starting?"Starting…":"Start step tracking";
@@ -53,9 +53,10 @@ public class MainActivity extends Activity {
   space(card,9);
   trackingStatus=text("",13,MUTED);card.addView(trackingStatus);
   trackingToggle=button(card,"Start step tracking",()->{
-   if(TrackingService.running())stopService(new Intent(this,TrackingService.class));
+   if(TrackingService.running())TrackingService.requestStop(this);
    else startTracking();
   });
+  button(card,"Walking nudge settings",this::travelSettings);
   JSONObject detected=WalkPrompt.current(this);
   if(detected!=null)button(card,"Add detected walk to stamina?",()->WalkPrompt.review(this,detected.optLong("id")));
   refreshSteps();
@@ -109,7 +110,12 @@ public class MainActivity extends Activity {
   catch(IllegalStateException|SecurityException ex){stepStartAt=-1;toast("Couldn’t start steps. Check the app’s Physical activity permission.");}
   refreshSteps();
  }
- public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(permissions.result(r))return;if(r==10){
+ public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(permissions.result(r))return;
+  if(r==31||r==32){
+   if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)enableWalkingNudge();
+   else toast("Walking nudges stay off until both permissions are allowed.");
+   return;
+  }if(r==10){
    if(TravelGpsService.granted(this)){TravelGpsService.ifReady(this);toast("Travel filter is ready when step tracking is on.");}
    else toast("Precise location wasn’t allowed. Basic step tracking still works.");
    if(page==4)travelSettings();return;
@@ -213,6 +219,21 @@ public class MainActivity extends Activity {
   if(!challenge.contentEquals(stepChallenge.getText()))stepChallenge.setText(challenge);
   stepChallenge.setVisibility(next>Store.goal(this)?View.VISIBLE:View.GONE);
  }
+ void enableWalkingNudge(){
+  WalkingNudge.channel(this);
+  if(!WalkingNudge.supported(this)){toast("This phone doesn’t expose a hardware step sensor for walking nudges.");return;}
+  if(!WalkingNudge.granted(this)){
+   requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},31);return;
+  }
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},32);return;
+  }
+  if(!Notices.enabled(this,WalkingNudge.CHANNEL)||!Notices.enabled(this,"tracking")){
+   toast("Allow Fitness notifications, including Walking nudges and Live activity, in Android Settings.");return;
+  }
+  p().edit().putBoolean(WalkingNudge.PREF,true).apply();
+  WalkingNudge.armIfIdle(this);travelSettings();
+ }
  void travelSettings(){
   show(4);heading("Travel & walking");
   LinearLayout card=panel(root,0xff49645a);card.addView(text("Ignore vehicle-like motion",18,MINT));
@@ -231,6 +252,16 @@ public class MainActivity extends Activity {
   card.addView(text(TravelGpsService.status(this),13,MUTED));
   if(filter.isChecked()&&!TravelGpsService.granted(this))button(card,"Allow precise GPS",()->
       requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},10));
+  LinearLayout nudge=panel(root,0xff49645a);
+  nudge.addView(text("Walking nudges",18,MINT));space(nudge,5);
+  nudge.addView(text("While counting is off, your phone’s step sensor can spot a sustained walk and ask if you want to start. No steps from before you say yes are added. Android keeps a quiet Live activity notification visible while it listens.",14,MUTED));
+  if(p().getBoolean(WalkingNudge.PREF,false)){
+   button(nudge,"Turn off walking nudges",()->{
+    p().edit().putBoolean(WalkingNudge.PREF,false).apply();WalkingNudge.clearPrompt(this);
+    if(!TrackingService.running())stopService(new Intent(this,TrackingService.class));
+    travelSettings();
+   });
+  }else button(nudge,"Turn on walking nudges",this::enableWalkingNudge);
   LinearLayout walks=panel(root,0xff645370);
   walks.addView(text("Unlogged walks",18,LILAC));space(walks,5);
   walks.addView(text("After sustained footsteps outside an active workout, Fitness can ask “Add to stamina?” up to once a day. Nothing is logged unless you confirm.",14,MUTED));
