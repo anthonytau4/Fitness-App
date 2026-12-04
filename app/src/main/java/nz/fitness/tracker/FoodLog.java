@@ -77,7 +77,7 @@ final class FoodLog {
    summary.addView(a.text("Water logged at "+java.time.Instant.ofEpochMilli(watered).atZone(java.time.ZoneId.systemDefault())
       .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)),14,a.MINT));
   }
-  a.button(summary,"Log a drink of water",()->{a.p().edit().putLong("last_water_at",System.currentTimeMillis()).apply();a.show(6);});
+  a.button(summary,"Log 250 mL water",()->a.wellness.addWater(250,6));
   a.button(summary,"Log a meal or snack",()->edit(date,-1));a.button(summary,target()>0?"Change calorie reference":"Set an optional calorie reference",this::reference);
   a.shakes.card(a.root);
   for(int i=list.length()-1;i>=0;i--){
