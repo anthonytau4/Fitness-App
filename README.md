@@ -34,3 +34,9 @@ Native Android Java project, with the supplied three-dot motion-trail icon and a
 ## Direct Android download
 
 Download [Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) directly. This APK was built with Android SDK 35 and its signature was verified. The build workflow is present for future builds. This is a debug-signed build for Android 8.0 or newer. The repository contains source files, not a source ZIP.
+
+## Version 0.3
+
+- Food log records meals and calories on-device, with a seven-day view and an optional reference you set yourself.
+- Rep coach sets a starting range by training goal. Calories never change rep targets.
+- Settings can send a test workout reminder immediately or after 15 seconds so you can lock the phone. Inexact reminders may arrive late.
