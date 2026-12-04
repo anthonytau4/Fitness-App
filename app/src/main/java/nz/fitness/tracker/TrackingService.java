@@ -26,6 +26,7 @@ import java.util.List;
 
 public class TrackingService extends Service implements SensorEventListener {
     private static final String STOP = "nz.fitness.tracker.STOP_STEPS";
+    static final String RESUME_UPDATE="nz.fitness.tracker.RESUME_AFTER_UPDATE";
     static final String BOOST = "nz.fitness.tracker.BOOST_STEPS";
     private static final int NOTICE_ID = 10;
     private static Sensor activeSensor; // Service and Activity both run on the main thread.
@@ -33,6 +34,7 @@ public class TrackingService extends Service implements SensorEventListener {
     private SensorManager manager;
     private WalkingNudge nudge;
     static void requestStop(Context context) {
+        TrackingUpdate.turnOff(context);
         context.startService(new Intent(context, TrackingService.class).setAction(STOP));
     }
     private StepSession session;
@@ -101,7 +103,11 @@ public class TrackingService extends Service implements SensorEventListener {
             return START_NOT_STICKY;
         }
         boolean stop = STOP.equals(action);
-        if (stop) resetTracking();
+        if (stop) { TrackingUpdate.turnOff(this); resetTracking(); }
+        if (RESUME_UPDATE.equals(action) && !TrackingUpdate.pending(this)) {
+            if(running()||WalkingNudge.watching())return START_STICKY;
+            stopSelf();return START_NOT_STICKY;
+        }
         if (WalkingNudge.ARM.equals(action) && running()) return START_STICKY;
         boolean watch = stop || WalkingNudge.ARM.equals(action) ||
                 (intent == null && !Store.p(this).getBoolean("tracking", false));
@@ -138,7 +144,8 @@ public class TrackingService extends Service implements SensorEventListener {
         WalkingNudge.clearPrompt(this);
         if (intent != null && BOOST.equals(intent.getAction())) enableBoost();
         updateMotionListener();
-        Store.p(this).edit().remove("tracking_error").putBoolean("tracking", true).apply();
+        Store.p(this).edit().remove("tracking_error").putBoolean("tracking", true)
+            .putBoolean(TrackingUpdate.WANTED,true).remove(TrackingUpdate.PENDING).commit();
         noticeSteps = -1;
         updateNotification.run();
         return START_STICKY;

@@ -2,7 +2,7 @@ package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
  final Sparkles sparkles=new Sparkles(this); final SparkleGoals sparkleGoals=new SparkleGoals();
- final int PEACH=0xffedc28f; final BackTrail backTrail=new BackTrail(); boolean navigatingBack; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge,nudgeStatus;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final BackTrail backTrail=new BackTrail(); boolean navigatingBack; final FoodProgram program=new FoodProgram(this); final HomeDashboard home=new HomeDashboard(this); final SleepCheck sleepCheck=new SleepCheck(this); final FitnessDrawer drawer=new FitnessDrawer(this); final FocusRoom focusRoom=new FocusRoom(this); final TabAlerts tabAlerts=new TabAlerts(this); final Wellness wellness=new Wellness(this); final FoodLog food=new FoodLog(this); final Shakes shakes=new Shakes(this); final ScheduleBoard board=new ScheduleBoard(this); final PermissionSetup permissions=new PermissionSetup(this); boolean pageHero,resumedForTravel; final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView trackingStatus,trackingToggle,trackingCancel,levelLabel,levelDetail,stepChallenge,nudgeStatus;Ring levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0,detailFrom=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
  public void onCreate(Bundle b){
   super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);
@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  String scheduledDate=i.getStringExtra("workout_date");i.removeExtra("workout_date");
  if(scheduledDate!=null)try{board.openDay(LocalDate.parse(scheduledDate));show(1);return;}catch(java.time.DateTimeException ignored){}
  i.removeExtra("workout_day");i.removeExtra("workout_title");if(guided.active()){show(5);return;}
- if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();sparkles.resume();sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));resumedForTravel=true;WalkingNudge.armIfIdle(this);TravelGpsService.ifReady(this);p().registerOnSharedPreferenceChangeListener(stepChanges);tabAlerts.refresh();drawer.refresh();Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){sparkles.pause();resumedForTravel=false;permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
+ if(title!=null&&!title.isEmpty())guided.begin(title);else if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();sparkles.resume();sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));resumedForTravel=true;if(!TrackingUpdate.resume(this))WalkingNudge.armIfIdle(this);TravelGpsService.ifReady(this);p().registerOnSharedPreferenceChangeListener(stepChanges);tabAlerts.refresh();drawer.refresh();Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);permissions.resumed();if(page==5)show(5);}public void onPause(){sparkles.pause();resumedForTravel=false;permissions.paused();p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);guided.h.removeCallbacks(guided.danceTick);super.onPause();}
  final SharedPreferences.OnSharedPreferenceChangeListener stepChanges=(prefs,key)->{
   if(TabAlerts.key(key)){tabAlerts.refresh();drawer.refresh();}
   if("goal".equals(key))sparkleGoals.baseline(Store.day(),Store.steps(this),Store.goal(this));
@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
    }
   }
   if(resumedForTravel&&"tracking".equals(key)&&prefs.getBoolean("tracking",false))TravelGpsService.ifReady(this);
-  if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
+  if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals(TrackingUpdate.PENDING)||key.equals(TrackingUpdate.WANTED)||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
  };
  final Runnable refresh=new Runnable(){public void run(){refreshSteps();refreshLevel();shakes.refresh();board.tick();guided.cardio.refresh();focusRoom.refresh();home.refresh();refreshNudgeStatus();handler.postDelayed(this,1000);}};
  void refreshSteps(){
@@ -55,15 +55,17 @@ public class MainActivity extends Activity {
   boolean running=TrackingService.running();
   if(running||p().contains("tracking_error")||(stepStartAt>=0&&SystemClock.elapsedRealtime()-stepStartAt>=5000))stepStartAt=-1;
   boolean starting=stepStartAt>=0;
+  boolean resumePending=TrackingUpdate.pending(this);
   long boost=TrackingService.boostUntil-SystemClock.elapsedRealtime();
   String status=running?TrackingService.sourceLabel()+
     (boost>0?" · Screen-off boost on":TrackingService.wakesPhone()?"":" · May pause while asleep"):
-    starting?"Starting phone sensor…":WalkingNudge.watching()?"Counting off · walking nudges on":p().getString("tracking_error","Off · only counts while tracking is on");
+    starting?"Starting phone sensor…":resumePending?p().getString("tracking_error",WalkingNudge.granted(this)?"Ready to resume step tracking after update":"Allow Physical activity to resume steps") : WalkingNudge.watching()?"Counting off · walking nudges on":p().getString("tracking_error","Off · only counts while tracking is on");
   if(p().getBoolean(TravelGpsService.PREF,false))status+="\n"+TravelGpsService.status(this);
   if(!status.contentEquals(trackingStatus.getText()))trackingStatus.setText(status);
-  String action=running?"Stop tracking":starting?"Starting…":"Start step tracking";
+  String action=running?"Stop tracking":starting?"Starting…":resumePending?"Resume step tracking":"Start step tracking";
   if(!action.contentEquals(trackingToggle.getText()))trackingToggle.setText(action);
   trackingToggle.setEnabled(!starting);
+  if(trackingCancel!=null)trackingCancel.setVisibility(!running&&resumePending?View.VISIBLE:View.GONE);
   refreshLevel();
   wellness.refresh();
  }
@@ -74,6 +76,7 @@ public class MainActivity extends Activity {
    if(TrackingService.running())TrackingService.requestStop(this);
    else startTracking();
   });
+  trackingCancel=button(card,"Keep step tracking off",()->{TrackingUpdate.turnOff(this);p().edit().remove("tracking_error").apply();WalkingNudge.armIfIdle(this);refreshSteps();});
   button(card,"Walking nudge settings",this::travelSettings);
   JSONObject detected=WalkPrompt.current(this);
   if(detected!=null)button(card,"Add detected walk to stamina?",()->WalkPrompt.review(this,detected.optLong("id")));

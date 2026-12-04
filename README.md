@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.29 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.30 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
@@ -61,7 +61,7 @@ The walking detector pauses while step counting runs and resumes when you tap St
 3. Carry your phone as you walk. The ring refreshes for each event from Android’s step detector. If the phone only offers a step counter, the total updates in batches.
 4. Tap **Stop tracking** from the app or the notification to stop. The total is saved by date. The first cumulative reading establishes a baseline; there is no count for time before tracking started.
 
-When there is no Android step sensor, the phone accelerometer estimates steps from rhythmic motion. Brief walks and some strides may be missed, and shaking the phone can cause false readings. A wake-up sensor is preferred where available. On phones that only expose a non-wake-up sensor, updates may be delayed or missed when the phone sleeps. A counter-only batch is recorded on the date of its final step. The tracking service is configured to keep running after a Recents swipe on standard Android; some manufacturers still stop it. Start it again after reboot or force-stop. Settings offers a two-hour screen-off boost that uses more battery. No GPS or internet permission is required.
+When there is no Android step sensor, the phone accelerometer estimates steps from rhythmic motion. Brief walks and some strides may be missed, and shaking the phone can cause false readings. A wake-up sensor is preferred where available. On phones that only expose a non-wake-up sensor, updates may be delayed or missed when the phone sleeps. A counter-only batch is recorded on the date of its final step. The tracking service is configured to keep running after a Recents swipe on standard Android; some manufacturers still stop it. After an in-place update, Fitness restores tracking only if it was on. If the phone blocks the restart, open Fitness to retry or use **Health → Resume step tracking**. It keeps recorded steps and does not guess steps taken during installation. A deliberate Stop stays off across updates. After a normal reboot or force-stop, start tracking again as needed. Settings offers a two-hour screen-off boost that uses more battery. No GPS or internet permission is required.
 
 ## Walking levels and machine memory
 
@@ -133,7 +133,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,ProteinSeries,SilentAlertRules,SoundDesign,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus,MealPlanRules,DailyScore,BackTrail}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,TrackingUpdateRules,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,ProteinSeries,SilentAlertRules,SoundDesign,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy,TravelMode,UnloggedWalk,WellnessMath,SparkleGoals,WalkNudgeMath,TabAlertRules,FitnessRoutes,FocusClock,SleepRecovery,HomeStatus,MealPlanRules,DailyScore,BackTrail}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -157,6 +157,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProteinLogTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProteinSeriesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.SilentAlertRulesTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.SoundDesignTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.TrackingUpdateRulesTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.
