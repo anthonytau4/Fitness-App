@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.6 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.7 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Live steps
 
@@ -25,6 +25,12 @@ Log a shake from Fitness or Food. Enter protein per serving and servings taken (
 
 Before starting a workout, enter exhaustion from 0 to 10 and optionally note feeling full or uncomfortable. You can choose a lighter plan with fewer sets and reps or less time. At high exhaustion or discomfort the app offers to pause or swap to gentle mobility. Protein grams, calories, and time since a shake do not prescribe workouts or increase weights. The Fitness dashboard styling carries through the Food, workout and other screens.
 
+## Workout calendar and line dancing
+
+Open **Schedule** for an appointment-style day timeline with a local-time Now line and a week strip. Tap an empty slot or **+ Workout**, then select Arms, Legs, Chest, Balanced, Run, Walk or Dancing. Set a date, start time and duration, with optional notes, a weekly repeat and a start reminder. Tap saved blocks to start, edit or delete. The Agenda button shows seven days. Old weekly workouts are imported as repeating blocks when upgrading. Calendar items remain on the phone. Appearance and actions are inspired by [Goldie’s appointment flow](https://support.heygoldie.com/en/articles/324331-how-do-i-create-an-appointment), with no Goldie connection.
+
+Start a Dancing workout to open the live elapsed timer and dance tally. Use **+1 dance** as you go, or enter your final count after **End workout**. A personal target is optional; the summary shows how the count compares to your target, not a judgement of whether you exercised enough. Saved sessions appear in History.
+
 ## Also included
 
 - Editable weekly workout schedule, machine weight setup, guided sets and rest timers.
@@ -39,10 +45,11 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.WorkoutSlotTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.
