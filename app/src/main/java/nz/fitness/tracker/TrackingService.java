@@ -19,17 +19,31 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.PowerManager;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 public class TrackingService extends Service implements SensorEventListener {
     private static final String STOP = "nz.fitness.tracker.STOP_STEPS";
+    static final String BOOST = "nz.fitness.tracker.BOOST_STEPS";
     private static final int NOTICE_ID = 10;
     private static Sensor activeSensor; // Service and Activity both run on the main thread.
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SensorManager manager;
     private StepSession session;
+    private MotionSteps motionSteps;
+    private Sensor motionSensor;
+    private PowerManager.WakeLock boost;
+    private long lastMovement, lastMotionSample;
+    private float motionX, motionY, motionZ;
+    static long boostUntil;
+    private final SensorEventListener movementListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent event) {
+            if (event.values.length >= 3) recordMotion(event);
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
     private String noticeDay;
     private int noticeSteps = -1;
     private long lastNoticeAt;
@@ -38,13 +52,18 @@ public class TrackingService extends Service implements SensorEventListener {
     static boolean liveDetector() {
         return running() && activeSensor.getType() == Sensor.TYPE_STEP_DETECTOR;
     }
+    static String sourceLabel() {
+        if (liveDetector()) return "Live · phone step detector";
+        if (running() && activeSensor.getType() == Sensor.TYPE_ACCELEROMETER) return "Live · estimated from phone motion";
+        return "Phone step counter · updates in batches";
+    }
     static boolean wakesPhone() { return running() && activeSensor.isWakeUpSensor(); }
 
     private static List<Sensor> candidates(Context context) {
         SensorManager sm = context.getSystemService(SensorManager.class);
         List<Sensor> sensors = new ArrayList<>(4);
         if (sm == null) return sensors;
-        for (int type : new int[]{Sensor.TYPE_STEP_DETECTOR, Sensor.TYPE_STEP_COUNTER}) {
+        for (int type : new int[]{Sensor.TYPE_STEP_DETECTOR, Sensor.TYPE_STEP_COUNTER, Sensor.TYPE_ACCELEROMETER}) {
             for (boolean wake : new boolean[]{true, false}) {
                 Sensor sensor = sm.getDefaultSensor(type, wake);
                 if (sensor != null && !sensors.contains(sensor)) sensors.add(sensor);
@@ -85,18 +104,62 @@ public class TrackingService extends Service implements SensorEventListener {
             long started = SystemClock.elapsedRealtimeNanos();
             for (Sensor sensor : candidates(this)) {
                 // No deliberate batching. Exactly one sensor can contribute to the daily total.
-                if (manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 0)) {
-                    session = new StepSession(sensor.getType() == Sensor.TYPE_STEP_DETECTOR, started);
+                int type = sensor.getType();
+                int rate = type == Sensor.TYPE_ACCELEROMETER ? 40_000 : SensorManager.SENSOR_DELAY_NORMAL;
+                if (manager.registerListener(this, sensor, rate, 0)) {
+                    if (type == Sensor.TYPE_ACCELEROMETER) motionSteps = new MotionSteps();
+                    else session = new StepSession(type == Sensor.TYPE_STEP_DETECTOR, started);
                     activeSensor = sensor;
                     break;
                 }
             }
         }
         if (!running()) return fail("Android couldn’t start a step sensor on this phone.");
+        if (intent != null && BOOST.equals(intent.getAction())) enableBoost();
+        updateMotionListener();
         Store.p(this).edit().remove("tracking_error").putBoolean("tracking", true).apply();
         noticeSteps = -1;
         updateNotification.run();
         return START_STICKY;
+    }
+
+    private void enableBoost() {
+        if (boost == null) {
+            boost = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                    "nz.fitness.tracker:steps");
+            boost.setReferenceCounted(false);
+        }
+        boost.acquire(7_200_000L);
+        boostUntil = SystemClock.elapsedRealtime() + 7_200_000L;
+    }
+
+    private void updateMotionListener() {
+        if (motionSteps != null) return; // already getting accelerometer readings
+        if (Store.p(this).getBoolean(CheckIns.KEYS[0], false)) {
+            if (motionSensor != null) return;
+            Sensor sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            if (sensor != null && manager.registerListener(movementListener, sensor, 100_000, 0)) {
+                motionSensor = sensor;
+            }
+        } else if (motionSensor != null) {
+            manager.unregisterListener(movementListener);
+            motionSensor = null;
+            lastMovement = lastMotionSample = 0;
+        }
+    }
+
+    private void recordMotion(SensorEvent event) {
+        long time = event.timestamp / 1_000_000L;
+        if (time <= lastMotionSample) return;
+        float x = event.values[0], y = event.values[1], z = event.values[2];
+        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return;
+        float dx = x - motionX, dy = y - motionY, dz = z - motionZ;
+        if (lastMotionSample == 0 || time - lastMotionSample > 30_000L ||
+                dx*dx + dy*dy + dz*dz > 0.49f) lastMovement = time;
+        lastMotionSample = time;
+        motionX += 0.18f * dx;
+        motionY += 0.18f * dy;
+        motionZ += 0.18f * dz;
     }
 
     private int fail(String reason) {
@@ -127,6 +190,8 @@ public class TrackingService extends Service implements SensorEventListener {
         @Override public void run() {
             handler.removeCallbacks(this);
             if (!running()) return;
+            updateMotionListener();
+            CheckIns.checkMovement(TrackingService.this, lastMovement, lastMotionSample);
             String day = Store.day();
             int steps = Store.steps(TrackingService.this);
             if (steps != noticeSteps || !day.equals(noticeDay)) {
@@ -141,9 +206,16 @@ public class TrackingService extends Service implements SensorEventListener {
     };
 
     @Override public void onSensorChanged(SensorEvent event) {
-        if (event.sensor != activeSensor || session == null || event.values.length == 0) return;
-        int delta = session.accept(event.timestamp, event.values[0]);
+        if (event.sensor != activeSensor || event.values.length == 0) return;
+        int delta;
+        if (motionSteps != null && event.values.length >= 3) {
+            recordMotion(event);
+            delta = motionSteps.accept(event.timestamp, event.values[0], event.values[1], event.values[2]);
+        } else if (session != null) {
+            delta = session.accept(event.timestamp, event.values[0]);
+        } else return;
         if (delta <= 0) return;
+        lastMovement = Math.max(lastMovement, event.timestamp / 1_000_000L);
         long elapsed = SystemClock.elapsedRealtimeNanos();
         // Late detector events are credited to the day of the step, not callback delivery.
         // A counter-only batch has one timestamp: Android doesn't supply individual times.
@@ -158,6 +230,13 @@ public class TrackingService extends Service implements SensorEventListener {
         boolean goalHit = today && prefs.getBoolean("milestones", true) &&
                 previous < goal && count >= goal && !prefs.getBoolean("hit_" + day, false);
         SharedPreferences.Editor edit = prefs.edit().putInt(key, count);
+        int dailyXP = Progression.xpForDay(count);
+        String xpKey = "walk_xp_" + day;
+        int credited = prefs.contains(xpKey) ? prefs.getInt(xpKey, 0) : Progression.xpForDay(previous);
+        if (dailyXP > credited) {
+            edit.putInt(xpKey, dailyXP).putInt("walk_xp",
+                    Progression.updatedXp(prefs.getInt("walk_xp", 0), credited, count));
+        }
         if (goalHit) edit.putBoolean("hit_" + day, true);
         edit.apply();
         if (goalHit) Notices.send(this, "milestones", 11, "Daily goal reached", count + " steps recorded today.");
@@ -174,7 +253,12 @@ public class TrackingService extends Service implements SensorEventListener {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(updateNotification);
-        if (manager != null) manager.unregisterListener(this);
+        if (manager != null) {
+            manager.unregisterListener(this);
+            manager.unregisterListener(movementListener);
+        }
+        if (boost != null && boost.isHeld()) boost.release();
+        boostUntil = 0;
         activeSensor = null;
         session = null;
         Store.p(this).edit().putBoolean("tracking", false).apply();

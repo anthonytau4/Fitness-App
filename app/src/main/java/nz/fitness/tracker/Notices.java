@@ -3,7 +3,7 @@ import android.app.*;
 import android.content.*;
 import android.os.*;
 final class Notices {
- static void channels(Context c){NotificationManager m=c.getSystemService(NotificationManager.class);m.createNotificationChannel(new NotificationChannel("tracking","Live activity",NotificationManager.IMPORTANCE_LOW));m.createNotificationChannel(new NotificationChannel("reminders","Workout reminders",NotificationManager.IMPORTANCE_DEFAULT));m.createNotificationChannel(new NotificationChannel("milestones","Achievements",NotificationManager.IMPORTANCE_DEFAULT));}
+ static void channels(Context c){NotificationManager m=c.getSystemService(NotificationManager.class);m.createNotificationChannel(new NotificationChannel("tracking","Live activity",NotificationManager.IMPORTANCE_LOW));m.createNotificationChannel(new NotificationChannel("reminders","Workout reminders",NotificationManager.IMPORTANCE_DEFAULT));m.createNotificationChannel(new NotificationChannel(CheckIns.CHANNEL,"Daily check-ins",NotificationManager.IMPORTANCE_DEFAULT));m.createNotificationChannel(new NotificationChannel("milestones","Achievements",NotificationManager.IMPORTANCE_DEFAULT));}
  static boolean enabled(Context c,String channel){
   NotificationManager m=c.getSystemService(NotificationManager.class);
   if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)return false;
@@ -11,7 +11,7 @@ final class Notices {
   return m.areNotificationsEnabled()&&(ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE);
  }
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
- static Notification make(Context c,String channel,String title,String message,boolean ongoing){return new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setContentIntent(open(c)).setOngoing(ongoing).setAutoCancel(!ongoing).setOnlyAlertOnce(ongoing).build();}
+ static Notification make(Context c,String channel,String title,String message,boolean ongoing){return new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(ongoing).setAutoCancel(!ongoing).setOnlyAlertOnce(ongoing).build();}
  static void workout(Context c,int day,boolean test){
   channels(c);if(!enabled(c,"reminders"))return;
   int code=test?919:100+day;boolean hasRoutine=day>=0&&day<7;

@@ -35,6 +35,12 @@ final class FoodLog {
   a.root.addView(a.text("Your log stays on this device. It never changes your reps.",14,a.MUTED));a.space(a.root,15);
   LocalDate date=LocalDate.now();JSONArray list=entries(date);int n=total(list);
   LinearLayout summary=a.panel(a.root,0);summary.addView(a.text("Today · "+amount(n),23,a.PEACH));a.space(summary,8);summary.addView(a.text(TrainingCoach.energy(n,list.length(),target()),15,a.WHITE));
+  long watered=a.p().getLong("last_water_at",0);
+  if(watered>0&&java.time.Instant.ofEpochMilli(watered).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(date)){
+   summary.addView(a.text("Water logged at "+java.time.Instant.ofEpochMilli(watered).atZone(java.time.ZoneId.systemDefault())
+      .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)),14,a.MINT));
+  }
+  a.button(summary,"Log a drink of water",()->{a.p().edit().putLong("last_water_at",System.currentTimeMillis()).apply();a.show(6);});
   a.button(summary,"Log a meal or snack",()->edit(date,-1));a.button(summary,target()>0?"Change calorie reference":"Set an optional calorie reference",this::reference);
   for(int i=list.length()-1;i>=0;i--){
    JSONObject x=list.optJSONObject(i);if(x==null)continue;final int j=i;
@@ -59,7 +65,7 @@ final class FoodLog {
   AlertDialog dlg=b.create();dlg.setOnShowListener(v->dlg.getButton(-1).setOnClickListener(w->{
    int c;try{c=a.number(kcal,0,10000);}catch(Exception ex){kcal.setError("Enter a whole number from 0 to 10000");return;}
    String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Enter a meal or snack name");return;}
-   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));next.put("kcal",c);if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(6);}catch(Exception ex){a.toast("Could not save this entry");}
+   try{JSONObject next=new JSONObject();next.put("name",title.substring(0,Math.min(100,title.length())));next.put("kcal",c);next.put("logged_at",x==null&&date.equals(LocalDate.now())?System.currentTimeMillis():x==null?0:x.optLong("logged_at",0));if(index<0)list.put(next);else list.put(index,next);store(date,list);dlg.dismiss();a.show(6);}catch(Exception ex){a.toast("Could not save this entry");}
   }));dlg.show();
  }
  void reference(){

@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.4 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.5 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Live steps
 
@@ -9,7 +9,15 @@
 3. Carry your phone as you walk. The ring refreshes for each event from Android’s step detector. If the phone only offers a step counter, the total updates in batches.
 4. Tap **Stop tracking** from the app or the notification to stop. The total is saved by date. The first cumulative reading establishes a baseline; there is no count for time before tracking started.
 
-A wake-up sensor is preferred where available. On phones that only expose a non-wake-up sensor, updates may be delayed or missed when the phone sleeps. A counter-only batch is recorded on the date of its final step. Tracking may need to be restarted after a reboot or force-stop. No GPS or internet permission is required.
+When there is no Android step sensor, the phone accelerometer estimates steps from rhythmic motion. Brief walks and some strides may be missed, and shaking the phone can cause false readings. A wake-up sensor is preferred where available. On phones that only expose a non-wake-up sensor, updates may be delayed or missed when the phone sleeps. A counter-only batch is recorded on the date of its final step. The tracking service is configured to keep running after a Recents swipe on standard Android; some manufacturers still stop it. Start it again after reboot or force-stop. Settings offers a two-hour screen-off boost that uses more battery. No GPS or internet permission is required.
+
+## Walking levels and machine memory
+
+Walking earns up to six XP per day, with at least five days of walking to reach each level. Higher levels unlock optional +100-step challenges. Your step goal changes only if you accept. Start with **Train a machine**, or use your regular workout. An unknown machine weight prompts for kilograms, and an actual logged weight is remembered per exercise. Reps stay editable: optional extra reps unlock only after walking levels and several separate days of comfortable sets on the same machine at the same weight. Weight never increases automatically.
+
+## Check-ins
+
+Opt in under **Settings → Check-ins and test alerts**. Pick local meal and water times and test the notification immediately or after 15 seconds. Recent food or water logs quiet the corresponding reminder. Movement reminders only use recent phone sensor readings, while tracking and during daytime, and may be delayed when the phone sleeps. A still phone does not mean you were still. The app cannot detect actual hunger, hydration or health needs.
 
 ## Also included
 
@@ -25,8 +33,9 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/StepSession.java tests/StepSessionTest.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

@@ -1,12 +1,12 @@
 package nz.fitness.tracker;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.*;import java.time.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity {
- final int PEACH=0xffedc28f; final FoodLog food=new FoodLog(this); final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView live,trackingStatus,trackingToggle;Ring stepRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0; Guided guided=new Guided(this);boolean pendingStart;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
+ final int PEACH=0xffedc28f; final FoodLog food=new FoodLog(this); final int BG=0xff100e10,PANEL=0xff1a171a,WHITE=0xffeee9ed,MUTED=0xffa69fa6,PINK=0xffefb3c6,MINT=0xffa9e8d3,LILAC=0xffc6a3e9;LinearLayout root;TextView live,trackingStatus,trackingToggle,levelLabel,levelDetail,stepChallenge;Ring stepRing,levelRing;long stepStartAt=-1;Handler handler=new Handler(Looper.getMainLooper());int page=0; Guided guided=new Guided(this);boolean pendingStart,pendingBoost;String[] kinds={"Strength","Cardio","Focus","Line dancing","Mobility"};
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);} android.content.SharedPreferences p(){return Store.p(this);}
- public void onCreate(Bundle b){super.onCreate(b);Notices.channels(this);Reminders.schedule(this);show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!p().getBoolean("asked_notifications",false)){p().edit().putBoolean("asked_notifications",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4);}}
+ public void onCreate(Bundle b){super.onCreate(b);Notices.channels(this);Reminders.schedule(this);CheckIns.schedule(this);show(0);if(!p().getBoolean("onboarded",false))guided.setup(true);else openWorkoutIntent(getIntent());if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!p().getBoolean("asked_notifications",false)){p().edit().putBoolean("asked_notifications",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4);}}
  public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);openWorkoutIntent(i);} void openWorkoutIntent(Intent i){if(i==null)return;int day=i.getIntExtra("workout_day",-1);i.removeExtra("workout_day");if(guided.active()){show(5);return;}if(day>=0&&day<7)guided.begin(Store.plan(this,day));} public void onResume(){super.onResume();p().registerOnSharedPreferenceChangeListener(stepChanges);Reminders.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);if(page==5)show(5);}public void onPause(){p().unregisterOnSharedPreferenceChangeListener(stepChanges);handler.removeCallbacks(refresh);guided.h.removeCallbacks(guided.tick);guided.h.removeCallbacks(guided.activityTick);super.onPause();}
  final SharedPreferences.OnSharedPreferenceChangeListener stepChanges=(prefs,key)->{
-  if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")))refreshSteps();
+  if(key!=null&&(key.startsWith("steps_")||key.equals("tracking")||key.equals("tracking_error")||key.equals("goal")||key.equals("walk_xp")||key.equals("walk_challenge_base")))refreshSteps();
  };
  final Runnable refresh=new Runnable(){public void run(){refreshSteps();handler.postDelayed(this,1000);}};
  void refreshSteps(){
@@ -19,13 +19,15 @@ public class MainActivity extends Activity {
   boolean running=TrackingService.running();
   if(running||p().contains("tracking_error")||(stepStartAt>=0&&SystemClock.elapsedRealtime()-stepStartAt>=5000))stepStartAt=-1;
   boolean starting=stepStartAt>=0;
-  String status=running?(TrackingService.liveDetector()?"Live · phone step detector":"Phone step counter · updates in batches")+
-    (TrackingService.wakesPhone()?"":" · updates may pause while asleep"):
+  long boost=TrackingService.boostUntil-SystemClock.elapsedRealtime();
+  String status=running?TrackingService.sourceLabel()+
+    (boost>0?" · Screen-off boost on":TrackingService.wakesPhone()?"":" · May pause while asleep"):
     starting?"Starting phone sensor…":p().getString("tracking_error","Off · only counts while tracking is on");
   if(!status.contentEquals(trackingStatus.getText()))trackingStatus.setText(status);
   String action=running?"Stop tracking":starting?"Starting…":"Start step tracking";
   if(!action.contentEquals(trackingToggle.getText()))trackingToggle.setText(action);
   trackingToggle.setEnabled(!starting);
+  refreshLevel();
  }
  void liveSteps(){
   label("Today’s steps");
@@ -48,22 +50,23 @@ public class MainActivity extends Activity {
  LinearLayout panel(LinearLayout parent,int stroke){LinearLayout l=col();l.setPadding(dp(14),dp(14),dp(14),dp(14));l.setBackground(bg(PANEL,stroke,10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);parent.addView(l,lp);return l;}
  TextView button(LinearLayout parent,String s,Runnable action){TextView t=text(s,15,WHITE);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(14),dp(12),dp(14));t.setBackground(bg(0xff272228,0xff514651,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);parent.addView(t,lp);t.setOnClickListener(v->action.run());return t;}
  void nav(LinearLayout parent){LinearLayout r=row();String[] n={"Fitness","Schedule","Food","History","Settings"};int[] pages={0,1,6,2,3};for(int i=0;i<n.length;i++){final int id=pages[i];TextView t=text(n[i],12,id==page?MINT:MUTED);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(15),0,dp(15));r.addView(t,new LinearLayout.LayoutParams(0,-2,1));t.setOnClickListener(v->show(id));}parent.addView(r);}
- void show(int id){page=id;live=null;trackingStatus=null;LinearLayout shell=col();shell.setBackgroundColor(BG);shell.setOnApplyWindowInsetsListener((v,in)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets x=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(x.left,x.top,x.right,x.bottom);}else v.setPadding(0,in.getSystemWindowInsetTop(),0,in.getSystemWindowInsetBottom());return in;});ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=col();root.setPadding(dp(18),dp(18),dp(18),dp(18));scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));nav(shell);setContentView(shell);if(id==0)dashboard();if(id==1)schedule();if(id==2)history();if(id==3)settings();if(id==5)guided.render();if(id==6)food.render();}
- void dashboard(){LinearLayout head=row();LinearLayout info=col();TextView name=text(p().getString("name","Your profile"),23,WHITE);name.setTypeface(null,Typeface.BOLD);info.addView(name);space(info,5);info.addView(text("Personal activity • Saved on device",13,MINT));head.addView(info,new LinearLayout.LayoutParams(0,-2,1));ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(bg(0xff3b303a,0xffc6a3e9,100));avatar.setClipToOutline(true);File f=new File(getFilesDir(),"avatar.jpg");if(f.exists())avatar.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));else avatar.setImageResource(android.R.drawable.ic_menu_myplaces);avatar.setContentDescription("Edit profile picture");head.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));avatar.setOnClickListener(v->profile());root.addView(head);button(root,"Edit profile  ›",()->profile());liveSteps();label("Fitness");fitnessCard("Strength Workout","Strength",PINK,"♥");fitnessCard("Cardio Workout","Cardio",MINT,"ϟ");LinearLayout window=panel(root,0);window.setBackground(bg(0xff1c2925,0,8));int today=LocalDate.now().getDayOfWeek().getValue()-1;window.addView(text("Workout window  ·  "+Store.days[today],15,MINT));space(window,8);window.addView(text(Store.plan(this,today)+" • "+time(today),14,WHITE));button(window,guided.active()?"Resume workout":"Start workout",()->guided.begin(Store.plan(this,today)));window.setOnClickListener(v->show(1));fitnessCard("Focus","Focus",LILAC,"◉");food.card(root);coachCard(root);label("Body & Nutrition");LinearLayout b=panel(root,0);b.addView(text("Stamina: "+(p().contains("stamina")?p().getInt("stamina",0)+"/10 (self-reported)":"Not recorded"),16,WHITE));button(b,"Record stamina",()->stamina());button(b,"Log a workout / line dancing",()->workout("Line dancing"));button(b,"Progress photos",()->photos());}
+ void show(int id){page=id;live=null;trackingStatus=null;levelLabel=null;LinearLayout shell=col();shell.setBackgroundColor(BG);shell.setOnApplyWindowInsetsListener((v,in)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets x=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(x.left,x.top,x.right,x.bottom);}else v.setPadding(0,in.getSystemWindowInsetTop(),0,in.getSystemWindowInsetBottom());return in;});ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=col();root.setPadding(dp(18),dp(18),dp(18),dp(18));scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));nav(shell);setContentView(shell);if(id==0)dashboard();if(id==1)schedule();if(id==2)history();if(id==3)settings();if(id==5)guided.render();if(id==6)food.render();}
+ void dashboard(){LinearLayout head=row();LinearLayout info=col();TextView name=text(p().getString("name","Your profile"),23,WHITE);name.setTypeface(null,Typeface.BOLD);info.addView(name);space(info,5);info.addView(text("Personal activity • Saved on device",13,MINT));head.addView(info,new LinearLayout.LayoutParams(0,-2,1));ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(bg(0xff3b303a,0xffc6a3e9,100));avatar.setClipToOutline(true);File f=new File(getFilesDir(),"avatar.jpg");if(f.exists())avatar.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));else avatar.setImageResource(android.R.drawable.ic_menu_myplaces);avatar.setContentDescription("Edit profile picture");head.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));avatar.setOnClickListener(v->profile());root.addView(head);button(root,"Edit profile  ›",()->profile());liveSteps();walkingLevel();label("Fitness");button(root,"Train a machine  ›",()->guided.pickMachine());fitnessCard("Strength Workout","Strength",PINK,"♥");fitnessCard("Cardio Workout","Cardio",MINT,"ϟ");LinearLayout window=panel(root,0);window.setBackground(bg(0xff1c2925,0,8));int today=LocalDate.now().getDayOfWeek().getValue()-1;window.addView(text("Workout window  ·  "+Store.days[today],15,MINT));space(window,8);window.addView(text(Store.plan(this,today)+" • "+time(today),14,WHITE));button(window,guided.active()?"Resume workout":"Start workout",()->guided.begin(Store.plan(this,today)));window.setOnClickListener(v->show(1));fitnessCard("Focus","Focus",LILAC,"◉");food.card(root);coachCard(root);label("Body & Nutrition");LinearLayout b=panel(root,0);b.addView(text("Stamina: "+(p().contains("stamina")?p().getInt("stamina",0)+"/10 (self-reported)":"Not recorded"),16,WHITE));button(b,"Record stamina",()->stamina());button(b,"Log a workout / line dancing",()->workout("Line dancing"));button(b,"Progress photos",()->photos());}
  void fitnessCard(String title,String kind,int color,String symbol){LinearLayout l=panel(root,kind.equals("Strength")?0xff81757d:0);LinearLayout r=row(),left=col();int n=Store.sessions(this,kind);if(kind.equals("Cardio"))n+=Store.sessions(this,"Line dancing");int level=Math.min(4,1+n/4);left.addView(text(title,17,color));space(left,6);left.addView(text("Level "+level+"/4 • "+n+" logged",14,WHITE));r.addView(left,new LinearLayout.LayoutParams(0,-2,1));r.addView(new Ring(color,level==4?1:(n%4)/4f,symbol),new LinearLayout.LayoutParams(dp(67),dp(67)));l.addView(r);l.setOnClickListener(v->{if(kind.equals("Strength"))guided.begin("Full body");else if(kind.equals("Cardio"))guided.begin("Walking / cardio");else guided.begin("Focus");});}
  class Ring extends View{int color;float progress;String symbol;Paint paint=new Paint(3);Ring(int c,float p,String s){super(MainActivity.this);color=c;progress=p;symbol=s;setContentDescription("Progress "+Math.round(p*100)+" percent");}protected void onDraw(Canvas c){float x=getWidth()/2f,y=getHeight()/2f,rad=Math.min(x,y)-dp(5);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(6));paint.setColor(0xff383137);c.drawCircle(x,y,rad,paint);paint.setColor(color);c.drawArc(x-rad,y-rad,x+rad,y+rad,-90,progress*360,false,paint);paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(24));c.drawText(symbol,x,y-(paint.ascent()+paint.descent())/2,paint);}}
- void startTracking(){
+ void startTracking(){startTracking(false);}
+ void startTracking(boolean boost){
   if(!TrackingService.supported(this)){toast("No Android step sensor on this phone.");return;}
   if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED){
-   pendingStart=true;requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},5);return;
+   pendingStart=true;pendingBoost=boost;requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},5);return;
   }
   p().edit().remove("tracking_error").apply();
   stepStartAt=SystemClock.elapsedRealtime();
-  try{startForegroundService(new Intent(this,TrackingService.class));}
+  try{Intent i=new Intent(this,TrackingService.class);if(boost)i.setAction(TrackingService.BOOST);startForegroundService(i);if(boost)toast("Screen-off boost requested for up to 2 hours.");}
   catch(IllegalStateException|SecurityException ex){stepStartAt=-1;toast("Couldn’t start steps. Check the app’s Physical activity permission.");}
   refreshSteps();
  }
- public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(r==5&&pendingStart){pendingStart=false;if(g.length>0&&g[0]==0)startTracking();else toast("Physical activity permission is required for steps.");}if(r==4&&page==3)show(3);}
+ public void onRequestPermissionsResult(int r,String[] a,int[] g){super.onRequestPermissionsResult(r,a,g);if(r==5&&pendingStart){pendingStart=false;if(g.length>0&&g[0]==0)startTracking(pendingBoost);else toast("Physical activity permission is required for steps.");}if(r==4&&page==3)show(3);}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}EditText field(LinearLayout l,String label,String value,boolean numeric){l.addView(text(label,13,MUTED));EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(WHITE);e.setText(value);if(numeric)e.setInputType(2);l.addView(e);space(l,6);return e;}LinearLayout form(){LinearLayout l=col();l.setPadding(dp(20),dp(12),dp(20),dp(8));return l;}ScrollView wrap(LinearLayout l){ScrollView s=new ScrollView(this);s.addView(l);return s;}int number(EditText e,int lo,int hi){int n=Integer.parseInt(e.getText().toString().trim());if(n<lo||n>hi)throw new IllegalArgumentException();return n;}
  void profile(){LinearLayout l=form();EditText name=field(l,"Display name",p().getString("name",""),false);button(l,"Choose photo from phone",()->pick(21));button(l,"Remove profile photo",()->{new File(getFilesDir(),"avatar.jpg").delete();show(0);toast("Photo removed");});new AlertDialog.Builder(this).setTitle("Edit profile").setView(wrap(l)).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{p().edit().putString("name",name.getText().toString().trim().isEmpty()?"Your profile":name.getText().toString().trim()).apply();show(0);}).show();}
  void pick(int code){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,code);}catch(Exception e){toast("No photo picker available");}}
@@ -90,5 +93,75 @@ public class MainActivity extends Activity {
   if(!delayed){Notices.workout(this,Reminders.nextWorkoutDay(this),true);return;}
   boolean exact=Reminders.test(this);toast(exact?"Test scheduled for 15 seconds. You can lock your phone.":"Test scheduled. Android may deliver it late without exact-alarm permission.");
  }
- void settings(){heading("Settings");button(root,"Edit machine weights",()->guided.setup(false));button(root,"Exact alarm settings (optional)",()->{if(Build.VERSION.SDK_INT>=31)try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Exact alarms unavailable");}});button(root,"Edit profile",()->profile());button(root,"Progress photos",()->photos());LinearLayout l=panel(root,0);l.addView(text(Notices.enabled(this,"reminders")?"Workout notifications are allowed":"Workout notifications are blocked by Android",14,MUTED));space(l,8);toggle(l,"Scheduled workout reminders","reminders");toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
+
+ void walkingLevel(){
+  LinearLayout card=panel(root,0xff645370),line=row(),details=col();
+  levelLabel=text("",19,LILAC);details.addView(levelLabel);space(details,5);
+  levelDetail=text("",14,MUTED);details.addView(levelDetail);
+  line.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+  levelRing=new Ring(LILAC,0,"★");line.addView(levelRing,new LinearLayout.LayoutParams(dp(62),dp(62)));
+  card.addView(line);
+  stepChallenge=button(card,"",()->{
+   int xp=p().getInt("walk_xp",0), base=p().getInt("walk_challenge_base",Store.goal(this));
+   int next=Math.min(100000,base+Progression.extraSteps(xp));
+   if(next>Store.goal(this))new AlertDialog.Builder(this).setTitle("Try a higher step goal?")
+     .setMessage("Optional: set your daily goal to "+next+". Your current goal stays in place unless you choose this.")
+     .setNegativeButton("Keep my goal",null).setPositiveButton("Set goal",(d,w)->p().edit().putInt("walk_challenge_base",base).putInt("goal",next).apply()).show();
+  });
+  refreshLevel();
+ }
+ void refreshLevel(){
+  if(page!=0||levelLabel==null)return;
+  int xp=p().getInt("walk_xp",0),level=Progression.level(xp);
+  String title="Walking · Level "+level, detail=level==Progression.MAX_LEVEL?"Top level · keep your own pace":
+      (xp%Progression.XP_PER_LEVEL)+"/"+Progression.XP_PER_LEVEL+" XP to next level · up to 6 XP per day";
+  if(!title.contentEquals(levelLabel.getText()))levelLabel.setText(title);
+  if(!detail.contentEquals(levelDetail.getText()))levelDetail.setText(detail);
+  float progress=level==Progression.MAX_LEVEL?1f:(xp%Progression.XP_PER_LEVEL)/(float)Progression.XP_PER_LEVEL;
+  if(progress!=levelRing.progress){levelRing.progress=progress;levelRing.invalidate();}
+  levelRing.setContentDescription(title);
+  int next=Math.min(100000,p().getInt("walk_challenge_base",Store.goal(this))+Progression.extraSteps(xp));
+  String challenge=String.format(Locale.getDefault(),"Try %,d steps a day  ›",next);
+  if(!challenge.contentEquals(stepChallenge.getText()))stepChallenge.setText(challenge);
+  stepChallenge.setVisibility(next>Store.goal(this)?View.VISIBLE:View.GONE);
+ }
+ void checkInSettings(){
+  show(4);heading("Daily check-ins");
+  root.addView(text("These are optional reminders, not estimates of hunger, thirst or health. Times follow your phone.",15,MUTED));
+  if(!Notices.enabled(this,CheckIns.CHANNEL))button(root,"Allow check-in notifications",()->checkInTest(false));
+  for(int kind=0;kind<CheckIns.KEYS.length;kind++){
+   final int k=kind;String key=CheckIns.KEYS[k];LinearLayout l=panel(root,0);
+   Switch sw=new Switch(this);sw.setText(CheckIns.NAMES[k]);sw.setTextColor(WHITE);
+   sw.setChecked(p().getBoolean(key,false));l.addView(sw);
+   sw.setOnCheckedChangeListener((b,v)->{p().edit().putBoolean(key,v).apply();CheckIns.schedule(this);});
+   if(k==0){
+    l.addView(text("At most once a day, 8 am–9 pm, while tracking and receiving phone motion. Carry your phone for a meaningful check-in.",13,MUTED));
+    button(l,"No movement for "+CheckIns.idleMinutes(p())+" minutes  ›",()->new AlertDialog.Builder(this)
+       .setTitle("Movement check-in delay").setItems(new String[]{"45 minutes","60 minutes","90 minutes","120 minutes"},(d,i)->{
+        p().edit().putInt("check_idle_choice",i).apply();checkInSettings();
+       }).show());
+   }else{
+    int minute=CheckIns.minutes(p(),k);
+    button(l,java.time.LocalTime.of(minute/60,minute%60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",Locale.getDefault()))+"  ›",
+       ()->new TimePickerDialog(this,(view,h,m)->{p().edit().putInt(key+"_minute",h*60+m).apply();CheckIns.schedule(this);checkInSettings();},
+       minute/60,minute%60,android.text.format.DateFormat.is24HourFormat(this)).show());
+   }
+  }
+  button(root,"Send test check-in now",()->checkInTest(false));
+  button(root,"Test in 15 seconds (lock your phone)",()->checkInTest(true));
+  button(root,"Back to settings",()->show(3));
+ }
+ void checkInTest(boolean delayed){
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4);return;
+  }
+  if(!Notices.enabled(this,CheckIns.CHANNEL)){
+   startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,CheckIns.CHANNEL));
+   return;
+  }
+  if(delayed)toast(CheckIns.testLater(this)?"Test set for 15 seconds. Lock your phone.":"Test scheduled. Android may deliver it late.");
+  else CheckIns.testNow(this);
+ }
+ void settings(){heading("Settings");button(root,"Edit machine weights",()->guided.setup(false));button(root,"Exact alarm settings (optional)",()->{if(Build.VERSION.SDK_INT>=31)try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Exact alarms unavailable");}});button(root,"Edit profile",()->profile());button(root,"Progress photos",()->photos());LinearLayout l=panel(root,0);l.addView(text(Notices.enabled(this,"reminders")?"Workout notifications are allowed":"Workout notifications are blocked by Android",14,MUTED));space(l,8);toggle(l,"Scheduled workout reminders","reminders");toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"Check-ins and test alerts  ›",()->checkInSettings());button(l,"Boost screen-off steps for 2 hours",()->new AlertDialog.Builder(this).setTitle("Boost screen-off tracking?").setMessage("Keeps the phone’s processor awake for up to two hours while step tracking runs. This may use more battery. Stop tracking any time to end the boost.").setNegativeButton("Cancel",null).setPositiveButton("Start boost",(d,w)->startTracking(true)).show());button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).remove("walk_challenge_base").apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
 }

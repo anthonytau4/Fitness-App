@@ -37,26 +37,3 @@ jobs:
           name: Fitness-APK
           path: dist/
           if-no-files-found: error
-  publish:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Fitness-APK
-          path: dist
-      - name: Publish direct APK download
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view fitness-v0.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release view fitness-v0.4 --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create fitness-v0.4 dist/Fitness-App.apk dist/Fitness-App.apk.sha256 \
-              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fitness App 0.4" \
-              --notes "Debug-signed Android build (Android 8.0+). Download Fitness-App.apk directly; no ZIP is needed. This is not a Google Play release."
-          fi

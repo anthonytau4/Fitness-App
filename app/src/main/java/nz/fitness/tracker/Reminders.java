@@ -53,5 +53,6 @@ public class Reminders extends BroadcastReceiver {
    if(enabled(c,day)&&Store.p(c).getBoolean("reminders",true))Notices.workout(c,day,false);
   }
   schedule(c);
+  CheckIns.schedule(c);
  }
 }
