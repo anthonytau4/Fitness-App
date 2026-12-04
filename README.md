@@ -33,4 +33,4 @@ Native Android Java project, with the supplied three-dot motion-trail icon and a
 
 ## Direct Android download
 
-Once the build passes, download [Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/releases/download/fitness-v0.2/Fitness-App.apk) from the GitHub release. This is a debug-signed build for Android 8.0 or newer. The repository contains source files, not a source ZIP.
+Download [Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) directly. This APK was built with Android SDK 35 and its signature was verified. The build workflow is present for future builds. This is a debug-signed build for Android 8.0 or newer. The repository contains source files, not a source ZIP.
