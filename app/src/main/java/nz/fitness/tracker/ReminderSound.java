@@ -26,6 +26,7 @@ final class ReminderSound {
         if(Build.VERSION.SDK_INT>=29){
             a.button(card,"Import an audio file",()->pick(a));
             a.button(card,"Add the Fitness chime",()->importTone(a,null));
+            a.button(card,"Add Workout Ping",()->importTone(a,null,true));
             card.addView(a.text("Imported clips go into Android’s notification sounds. Then choose the clip under Sound. A short clip works best.",13,a.MUTED));
         }else{
             card.addView(a.text("Choose an installed notification sound. In-app file import needs Android 10 or later.",13,a.MUTED));
@@ -49,13 +50,14 @@ final class ReminderSound {
                 .addCategory(Intent.CATEGORY_OPENABLE),PICK_AUDIO);
         }catch(ActivityNotFoundException e){a.toast("No audio picker on this device. Choose a sound in Android instead.");}
     }
-    static void importTone(MainActivity a,Uri source){
+    static void importTone(MainActivity a,Uri source){importTone(a,source,false);}
+    private static void importTone(MainActivity a,Uri source,boolean ping){
         if(Build.VERSION.SDK_INT<29){a.toast("Audio import needs Android 10 or later.");return;}
         Context c=a.getApplicationContext();
-        a.toast(source==null?"Adding the Fitness chime…":"Importing your sound…");
+        a.toast(source==null?"Adding your Fitness sound…":"Importing your sound…");
         new Thread(()->{
             try{
-                String name=source==null?addChime(c):addFile(c,source);
+                String name=source==null?addChime(c,ping):addFile(c,source);
                 a.runOnUiThread(()->{
                     if(a.isFinishing()||a.isDestroyed())return;
                     new AlertDialog.Builder(a).setTitle("Sound added")
@@ -88,16 +90,18 @@ final class ReminderSound {
             return soundName(c,target,stem);
         }
     }
-    private static String addChime(Context c)throws IOException{
-        String old=Store.p(c).getString(CHIME_URI,"");
+    private static String addChime(Context c,boolean ping)throws IOException{
+        String key=ping?"fitness_ping_media":CHIME_URI;
+        String name=ping?"Fitness - Workout Ping":CHIME_NAME;
+        String old=Store.p(c).getString(key,"");
         if(!old.isEmpty()){
             try(InputStream in=c.getContentResolver().openInputStream(Uri.parse(old))){
-                if(in!=null)return soundName(c,Uri.parse(old),CHIME_NAME);
+                if(in!=null)return soundName(c,Uri.parse(old),name);
             }catch(IOException|RuntimeException ignored){}
         }
-        Uri uri=publish(c,new ByteArrayInputStream(FitnessChime.wave()),CHIME_NAME,"wav");
-        Store.p(c).edit().putString(CHIME_URI,uri.toString()).apply();
-        return soundName(c,uri,CHIME_NAME);
+        Uri uri=publish(c,new ByteArrayInputStream(ping?FitnessChime.workoutPing():FitnessChime.wave()),name,"wav");
+        Store.p(c).edit().putString(key,uri.toString()).apply();
+        return soundName(c,uri,name);
     }
     private static String soundName(Context c,Uri uri,String fallback){
         try(Cursor row=c.getContentResolver().query(uri,new String[]{MediaStore.Audio.Media.TITLE},null,null,null)){

@@ -173,7 +173,7 @@ public class TrackingService extends Service implements SensorEventListener {
         PendingIntent stopIntent = PendingIntent.getService(this, 10, stop,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "tracking")
-                .setSmallIcon(android.R.drawable.ic_menu_directions)
+                .setSmallIcon(R.drawable.fitness_alert)
                 .setContentTitle("Fitness · Step tracking")
                 .setContentText(label)
                 .setContentIntent(Notices.open(this))
@@ -241,7 +241,7 @@ public class TrackingService extends Service implements SensorEventListener {
         }
         if (goalHit) edit.putBoolean("hit_" + day, true);
         edit.apply();
-        if (goalHit) Notices.send(this, "milestones", 11, "Daily goal reached", count + " steps recorded today.");
+        if (goalHit) Notices.sendBrief(this, "milestones", 11, AlertCopy.steps(count, goal, java.util.Locale.getDefault()));
         if (today) {
             // Ring updates via preferences immediately; the notification follows within 2 seconds.
             handler.removeCallbacks(updateNotification);

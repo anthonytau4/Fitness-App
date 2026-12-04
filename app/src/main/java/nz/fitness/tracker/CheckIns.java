@@ -60,8 +60,7 @@ public final class CheckIns extends BroadcastReceiver {
                 SystemClock.elapsedRealtime() + 15_000, pending(c, TEST));
     }
     static void testNow(Context c) {
-        Notices.send(c, CHANNEL, 963, "Fitness check-in test",
-                "Your movement, meal and water check-ins use this notification channel.");
+        Notices.sendBrief(c, CHANNEL, 963, AlertCopy.checkIn(-1));
     }
     static void checkMovement(Context c, long lastMovement, long lastMotionSample) {
         SharedPreferences prefs = Store.p(c);
@@ -75,8 +74,7 @@ public final class CheckIns extends BroadcastReceiver {
                 now.toLocalDate().toString().equals(prefs.getString("last_movement_nudge", "")) ||
                 !Notices.enabled(c, CHANNEL)) return;
         prefs.edit().putString("last_movement_nudge", now.toLocalDate().toString()).apply();
-        Notices.send(c, CHANNEL, 960, "Time for a movement break?",
-                "Your phone hasn’t detected movement in a while. If you’ve been sitting, a short walk or stretch is an option.");
+        Notices.sendBrief(c, CHANNEL, 960, AlertCopy.checkIn(MOVE));
     }
 
     @Override public void onReceive(Context c, Intent i) {
@@ -92,9 +90,7 @@ public final class CheckIns extends BroadcastReceiver {
         if (prefs.getBoolean(KEYS[kind], false) && lag >= 0 && lag <= 180 && !loggedRecently(prefs, kind, now.toInstant().toEpochMilli()) &&
                 !Store.day().equals(prefs.getString(KEYS[kind] + "_last", "")) && Notices.enabled(c, CHANNEL)) {
             prefs.edit().putString(KEYS[kind] + "_last", Store.day()).apply();
-            Notices.send(c, CHANNEL, 960 + kind, NAMES[kind],
-                    kind == MEAL ? "You set this meal reminder. Take a moment to check in with yourself."
-                                 : "You set this water reminder. Have some water if you’d like.");
+            Notices.sendBrief(c, CHANNEL, 960 + kind, AlertCopy.checkIn(kind));
         }
         schedule(c);
     }

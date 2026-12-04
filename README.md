@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.10 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.11 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## Live steps
 
@@ -51,6 +51,10 @@ On the first launch after installing this update, the app offers notifications, 
 
 Granting access does not start GPS or step tracking. Android controls which dialogs appear, and exact alarms use the system’s separate Alarms & reminders screen when required. Photos and imported sounds still use Android’s file picker only when you ask to add a file.
 
+## Fitness briefings
+
+Workout reminders, recovery timers, step milestones and optional check-ins use short, category-first copy inspired by the GTA VI fitness phone’s workout windows. The wording, three-dot icon and optional **Workout Ping** are original; no game artwork or audio is included. Scheduling, notification channels and existing sound choices stay unchanged. See **Settings → Preview Fitness alerts** or add the ping under **Workout reminder sound** on Android 10+.
+
 ## Also included
 
 - Editable weekly workout schedule, machine weight setup, guided sets and rest timers.
@@ -65,7 +69,7 @@ Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle 
 Run the pure Java sensor accounting test:
 
 ```sh
-javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue}.java tests/*Test.java
+javac -d /tmp/fitness-step-tests app/src/main/java/nz/fitness/tracker/{StepSession,MotionSteps,Progression,TrainingCoach,CheckInClock,ShakeMath,WorkoutReadiness,WorkoutSlot,SmartWeek,CardioMath,ProteinMath,WorkoutAlert,FitnessChime,PermissionQueue,AlertCopy}.java tests/*Test.java
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.StepSessionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ProgressionTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.ReadinessTest
@@ -73,6 +77,7 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.WorkoutSlotTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.SmartFitnessTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.WorkoutAlertTest
 java -cp /tmp/fitness-step-tests nz.fitness.tracker.PermissionQueueTest
+java -cp /tmp/fitness-step-tests nz.fitness.tracker.AlertCopyTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.

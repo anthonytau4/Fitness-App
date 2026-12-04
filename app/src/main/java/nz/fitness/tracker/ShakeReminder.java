@@ -27,6 +27,6 @@ public final class ShakeReminder extends BroadcastReceiver {
         long elapsed = System.currentTimeMillis() - due;
         if (!ACTION.equals(i.getAction()) || due <= 0 || due != Store.p(c).getLong("shake_due", 0) ||
                 elapsed < 0 || elapsed > 3_600_000L) return;
-        Notices.send(c, CheckIns.CHANNEL, ID, "Shake check-in", "How are you feeling? Pick your workout based on how you feel.");
+        Notices.sendBrief(c, CheckIns.CHANNEL, ID, AlertCopy.checkIn(3));
     }
 }

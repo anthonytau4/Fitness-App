@@ -133,6 +133,24 @@ public class MainActivity extends Activity {
   card.addView(text("Use a controlled load and leave a few reps in reserve. Adjust for how you feel, not for calories logged.",13,MUTED));
   button(card,"Change training goal",()->new AlertDialog.Builder(this).setTitle("Training goal").setSingleChoiceItems(TrainingCoach.GOALS,kind,(d,n)->{p().edit().putInt("training_goal",n).apply();d.dismiss();show(page);}).setNegativeButton("Cancel",null).show());
  }
+ void alertPreview(){
+  show(4);heading("Fitness briefings");
+  root.addView(text("Examples only. Alerts still follow your workout schedule and notification settings.",14,MUTED));
+  space(root,10);
+  AlertCopy[] cards={
+   AlertCopy.advance("Legs",ScheduleBoard.hour(this,18*60),15,false),AlertCopy.start("Run",false),
+   AlertCopy.rest("Leg press"),AlertCopy.steps(5000,5000,Locale.getDefault()),AlertCopy.checkIn(2)
+  };
+  for(AlertCopy copy:cards){
+   LinearLayout card=panel(root,0xff645370);
+   card.addView(text(copy.tag,12,copy.color));space(card,5);
+   TextView title=text(copy.title,18,WHITE);title.setTypeface(null,Typeface.BOLD);card.addView(title);
+   space(card,5);card.addView(text(copy.body,14,MUTED));
+  }
+  button(root,"Send test workout heads-up",this::testHeadsUp);
+  button(root,"Choose workout sound",()->ReminderSound.menu(this));
+  button(root,"Back to Settings",()->show(3));
+ }
  void testHeadsUp(){
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9);return;
@@ -221,5 +239,5 @@ public class MainActivity extends Activity {
  }
  void settings(){heading("Settings");button(root,"Edit machine weights",()->guided.setup(false));button(root,"Exact alarm settings (optional)",()->{if(Build.VERSION.SDK_INT>=31)try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Exact alarms unavailable");}});button(root,"Edit profile",()->profile());button(root,"Progress photos",()->photos());LinearLayout l=panel(root,0);l.addView(text(Notices.enabled(this,"reminders")?"Workout notifications are allowed":"Workout notifications are blocked by Android",14,MUTED));space(l,8);toggle(l,"Scheduled workout reminders","reminders");
  toggle(l,"15-minute heads-up","reminder_15min");toggle(l,"Reminder at workout start","reminder_at_start");
- button(l,"Workout reminder sound  ›",()->ReminderSound.menu(this));toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"Check-ins and test alerts  ›",()->checkInSettings());button(l,"Boost screen-off steps for 2 hours",()->new AlertDialog.Builder(this).setTitle("Boost screen-off tracking?").setMessage("Keeps the phone’s processor awake for up to two hours while step tracking runs. This may use more battery. Stop tracking any time to end the boost.").setNegativeButton("Cancel",null).setPositiveButton("Start boost",(d,w)->startTracking(true)).show());button(l,"Permission setup  ›",()->permissions.open(false));button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).remove("walk_challenge_base").apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
+ button(l,"Workout reminder sound  ›",()->ReminderSound.menu(this));button(l,"Preview Fitness alerts  ›",this::alertPreview);toggle(l,"Step goal achievements","milestones");button(l,"Android notification settings",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(i);});button(l,"Send test workout notification",()->testNotice(false));button(l,"Test in 15 seconds (lock your phone)",()->testNotice(true));button(l,"Check-ins and test alerts  ›",()->checkInSettings());button(l,"Boost screen-off steps for 2 hours",()->new AlertDialog.Builder(this).setTitle("Boost screen-off tracking?").setMessage("Keeps the phone’s processor awake for up to two hours while step tracking runs. This may use more battery. Stop tracking any time to end the boost.").setNegativeButton("Cancel",null).setPositiveButton("Start boost",(d,w)->startTracking(true)).show());button(l,"Permission setup  ›",()->permissions.open(false));button(l,"App permissions / battery settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));button(l,"Daily step goal: "+Store.goal(this),()->{LinearLayout f=form();EditText e=field(f,"Daily steps",String.valueOf(Store.goal(this)),true);AlertDialog d=new AlertDialog.Builder(this).setTitle("Step goal").setView(f).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{try{p().edit().putInt("goal",number(e,100,100000)).remove("walk_challenge_base").apply();d.dismiss();show(3);}catch(Exception x){e.setError("Enter 100–100000");}}));d.show();});root.addView(text("Private offline storage. Tracking requires a supported phone sensor and permission. Android may delay reminders, and force-stopping the app disables background work until reopened.",14,MUTED));}
 }
