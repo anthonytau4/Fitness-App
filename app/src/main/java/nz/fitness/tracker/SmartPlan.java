@@ -101,7 +101,7 @@ final class SmartPlan {
         for(int i=0;i<7;i++)available[i]=box(a,form,Store.days[i],(mask&(1<<i))!=0);
         CheckBox dance=box(a,form,"Include one dancing session if there’s space",p.getBoolean("smart_dance",true));
         CheckBox run=box(a,form,"Include running (otherwise, use walks)",p.getBoolean("smart_run",false));
-        CheckBox alert=box(a,form,"Notify me at the start of automatic workouts",p.getBoolean("smart_alert",true));
+        CheckBox alert=box(a,form,"Remind me about automatic workouts",p.getBoolean("smart_alert",true));
         long starters=WorkoutCalendar.all(a).stream().filter(x->untouchedStarter(a,x)).count();
         CheckBox clearStarter=starters>0?box(a,form,"Replace the "+starters+" untouched starter workouts",true):null;
         TextView error=a.text("",14,a.PINK);form.addView(error);

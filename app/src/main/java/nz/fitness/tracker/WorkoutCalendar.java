@@ -70,6 +70,9 @@ final class WorkoutCalendar {
         }
     }
     static Occurrence next(Context c,ZonedDateTime from,boolean alertsOnly){
+        return next(c,from,alertsOnly,WorkoutAlert.START);
+    }
+    static Occurrence next(Context c,ZonedDateTime from,boolean alertsOnly,WorkoutAlert phase){
         Occurrence best=null;
         long since=from.toInstant().toEpochMilli();
         for(WorkoutSlot item:all(c)){
@@ -77,7 +80,7 @@ final class WorkoutCalendar {
             LocalDate date=item.nextDate(from.toLocalDate());
             if(date==null)continue;
             Occurrence o=new Occurrence(item,date,from.getZone());
-            long sent=alertsOnly?Store.p(c).getLong("calendar_sent_"+item.id,0):0;
+            long sent=alertsOnly?Store.p(c).getLong(phase.delivered+item.id,0):0;
             if(o.when<since||o.when<=sent){
                 if(!item.weekly)continue;
                 o=new Occurrence(item,date.plusWeeks(1),from.getZone());

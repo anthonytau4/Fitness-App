@@ -24,7 +24,8 @@ final class ScheduleBoard {
     private float scale;
     private final int[] colors={0xffefb3c6,0xffc6a3e9,0xffedc28f,0xffa9e8d3,0xffa7cdf7,0xffc9dd9e,0xfff5b8e2};
     ScheduleBoard(MainActivity activity){a=activity;}
-    void openToday(){selected=LocalDate.now();}
+    void openToday(){openDay(LocalDate.now());}
+    void openDay(LocalDate day){selected=day;agenda=false;}
     void unmount(){clock=null;nowLine=null;scroll=null;calendarVersion=null;}
     static String hour(Context c,int minute){
         if(minute==1440)return android.text.format.DateFormat.is24HourFormat(c)?"24:00":"12:00 AM";
@@ -211,7 +212,7 @@ final class ScheduleBoard {
             @Override public void onNothingSelected(AdapterView<?> parent){}
         });
         CheckBox repeat=new CheckBox(a);repeat.setText("Repeat every week");repeat.setTextColor(a.WHITE);repeat.setChecked(existing!=null&&existing.weekly);form.addView(repeat);
-        CheckBox alert=new CheckBox(a);alert.setText("Notify me at the start");alert.setTextColor(a.WHITE);alert.setChecked(existing==null||existing.alert);form.addView(alert);
+        CheckBox alert=new CheckBox(a);alert.setText("Remind me about this workout");alert.setTextColor(a.WHITE);alert.setChecked(existing==null||existing.alert);form.addView(alert);
         EditText notes=a.field(form,"Notes (optional)",existing==null?"":existing.notes,false);
         notes.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
         TextView error=a.text("",14,a.PINK);form.addView(error);
