@@ -22,6 +22,20 @@ final class SleepRecovery {
             default -> "Not rated";
         };
     }
+    // CDC/NHLBI adult reference; duration cannot measure sleep quality or readiness.
+    static String durationLabel(int minutes) {
+        if (minutes <= 0) return "No sleep";
+        if (minutes < 360) return "Very short night";
+        if (minutes < 420) return "Short night";
+        if (minutes <= 540) return "In range";
+        return "Long night";
+    }
+    static String durationNote(int minutes) {
+        if (minutes < 360) return "You might feel low on energy or less alert today.";
+        if (minutes < 420) return "You might feel less refreshed today, especially after several short nights.";
+        if (minutes <= 540) return "Within the usual adult range. How refreshed you feel also depends on sleep quality.";
+        return "More hours than the usual adult range. The number alone doesn’t tell you whether you overslept.";
+    }
     static int advise(boolean logged, int minutes, int feeling, int otherShortNights) {
         if (!logged) return NONE;
         int how = rest(feeling), slept = length(minutes);

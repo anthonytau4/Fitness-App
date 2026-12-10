@@ -15,6 +15,12 @@ final class SleepRecoveryTest {
         ok(SleepRecovery.advise(true,460,4,0)==SleepRecovery.NONE);
         ok(SleepRecovery.advise(true,460,0,0)==SleepRecovery.CHECK_IN);
         ok(SleepRecovery.feeling(0).equals("Not rated"));
+        ok(SleepRecovery.durationLabel(0).equals("No sleep"));
+        ok(SleepRecovery.durationLabel(359).equals("Very short night"));
+        ok(SleepRecovery.durationLabel(419).equals("Short night"));
+        ok(SleepRecovery.durationLabel(420).equals("In range"));
+        ok(SleepRecovery.durationLabel(540).equals("In range"));
+        ok(SleepRecovery.durationLabel(541).equals("Long night"));
         ZoneId nz=ZoneId.of("Pacific/Auckland");
         LocalTime bed=LocalTime.of(23,30),wake=LocalTime.of(7,0);
         ok(SleepRecovery.timeInBed(LocalDate.of(2026,12,4),bed,wake,nz)==450);

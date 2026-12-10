@@ -12,7 +12,7 @@ final class Guided {
  void set(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
  boolean active(){return state().has("routine");}
  void setup(boolean initial){a.show(4);a.heading(initial?"Set up your fitness profile":"Strength profile");a.root.addView(a.text("Enter a comfortable working weight in kg for roughly 8–12 controlled reps. Skip unknown or unavailable equipment. Never test a maximum lift.",15,a.MUTED));a.space(a.root,12);EditText name=a.field(a.root,"Display name",p().getString("name",""),false);if(initial)a.button(a.root,"Start without entering weights",()->{p().edit().putBoolean("onboarded",true).apply();a.show(1);EditText[] values=new EditText[NAMES.length];for(int i=0;i<NAMES.length;i++){String n=NAMES[i];values[i]=a.field(a.root,n+(n.equals("Biceps curl")||n.equals("Hammer curl")||n.equals("Lateral raise")||n.equals("Dumbbell row")?" (per dumbbell)":" (kg)"),savedKg(n),true);values[i].setInputType(8194);values[i].setHint("Unknown / skip");}a.button(a.root,"Save strength profile",()->{android.content.SharedPreferences.Editor ed=p().edit().putString("name",name.getText().toString().trim().isEmpty()?"Your profile":name.getText().toString().trim()).putBoolean("onboarded",true);for(int i=0;i<NAMES.length;i++){String v=values[i].getText().toString().trim();if(!v.isEmpty()&&!validKg(v)){values[i].setError("Enter a non-negative kg value");return;}if(!v.equals(savedKg(NAMES[i])))ed.putString("kg_"+NAMES[i],v).remove("last_kg_"+NAMES[i])
-       .remove("steady_kg_"+NAMES[i]).remove("steady_days_"+NAMES[i]).remove("steady_day_"+NAMES[i]);}ed.apply();a.show(initial?1:0);});});}
+       .remove("rep_observation_"+NAMES[i]).remove("steady_kg_"+NAMES[i]).remove("steady_days_"+NAMES[i]).remove("steady_day_"+NAMES[i]);}ed.apply();a.show(initial?1:0);});});}
  static boolean validKg(String s){try{double v=Double.parseDouble(s);return Double.isFinite(v)&&v>=0&&v<=1000;}catch(Exception e){return false;}}
  int type(String title){String t=title.toLowerCase(Locale.ROOT);if(t.contains("rest")||t.contains("recovery"))return 9;if(t.contains("chest"))return 0;if(t.contains("back"))return 1;if(t.contains("leg"))return 2;if(t.contains("arm")||t.contains("shoulder"))return 3;if(t.contains("danc"))return 6;if(t.contains("focus"))return 7;if(t.contains("mobility"))return 8;if(t.contains("walk")||t.contains("run")||t.contains("cardio"))return 5;return 4;}
  void pickMachine(){
@@ -45,15 +45,50 @@ final class Guided {
   int t=type(title);if(t==7){a.show(FitnessRoutes.FOCUS);return;}if(t==9){a.toast("Rest day — no workout required.");return;}
   preview(title,t,t<5?ROUTINES[t]:new String[]{TYPES[t]});
  }
+ static final class RepPlan {
+  final int target; final String reason;
+  RepPlan(int target,String reason){this.target=target;this.reason=reason;}
+ }
+ RepPlan repsFor(String name,int goal,JSONArray logs){
+  int unlocked=Progression.repTarget(goal,p().getInt("walk_xp",0),p().getInt("steady_days_"+name,0));
+  String kg=savedKg(name);
+  int base=TrainingCoach.reps(goal);
+  if(kg.isEmpty())return new RepPlan(base,"Starting estimate. Log your working weight and actual reps to personalise it.");
+  try {
+   JSONObject o=new JSONObject(p().getString("rep_observation_"+name,"{}"));
+   if(RepCoach.sameWeight(o.optString("kg"),kg)&&o.optInt("reps")>0)
+    return new RepPlan(RepCoach.nextWorkout(unlocked,base,o.optInt("reps"),o.optBoolean("comfortable")),
+     "Based on your last planned set: "+o.optInt("reps")+" reps at "+kg+" kg"
+     +(o.optBoolean("comfortable")?" (comfortable).":" (not marked comfortable)."));
+  } catch(JSONException ignored) {}
+  for(int i=logs.length()-1;i>=0;i--) {
+   JSONObject log=logs.optJSONObject(i);
+   if(log==null||log.optInt("mode")!=WorkoutReadiness.PLANNED)continue;
+   JSONArray sets=log.optJSONArray("records");
+   if(sets!=null) {
+    for(int j=sets.length()-1;j>=0;j--) {
+     JSONObject set=sets.optJSONObject(j);
+     if(set!=null&&name.equalsIgnoreCase(set.optString("exercise"))&&set.optInt("reps")>0
+       &&RepCoach.sameWeight(set.optString("kg"),kg))
+      return new RepPlan(Math.min(unlocked,set.optInt("reps")),"Based on your logged sets at "+kg+" kg.");
+    }
+   } else if("Strength".equals(log.optString("kind"))&&name.equalsIgnoreCase(log.optString("exercise"))
+     &&log.optInt("sets")>0&&log.optInt("reps")>0&&RepCoach.sameWeight(log.optString("load"),kg)) {
+    return new RepPlan(RepCoach.suggested(unlocked,log.optInt("reps"),log.optInt("effort")<8),
+     "Based on your manually logged reps at "+kg+" kg.");
+   }
+  }
+  return new RepPlan(base,"Starting estimate for this weight. Log a set to personalise it.");
+ }
  void preview(String title,int t,String[] ex){
   a.show(4);a.heading(title);
-  int goal=a.trainingGoal(),base=TrainingCoach.reps(goal);JSONObject targets=new JSONObject();
+  int goal=a.trainingGoal();JSONObject targets=new JSONObject();JSONArray history=t<5?Store.logs(a):new JSONArray();
   for(String n:ex){
-   int target=Progression.repTarget(goal,p().getInt("walk_xp",0),p().getInt("steady_days_"+n,0));
-   set(targets,n,target);
+   RepPlan plan=t<5?repsFor(n,goal,history):new RepPlan(TrainingCoach.reps(goal),"");
+   int target=plan.target;set(targets,n,target);
    LinearLayout l=a.panel(a.root,0);l.addView(a.text(n,18,a.WHITE));
    l.addView(a.text(t<5?"2 sets × "+target+" reps • "+load(n):t==6?"Live elapsed time and dance counter":"10 minutes, adjustable",14,a.MUTED));
-   if(t<5&&target>base)l.addView(a.text("Optional rep unlocked. Keep "+base+" if that feels better.",13,a.LILAC));
+   if(t<5)l.addView(a.text(plan.reason,13,a.LILAC));
   }
   a.button(a.root,"Check how I feel  ›",()->readiness(title,t,ex,goal,targets));
   a.backButton(a.root,"Back",()->a.show(0));
@@ -146,7 +181,7 @@ final class Guided {
   (j.optInt("mode")==WorkoutReadiness.LIGHT?"Lighter session":j.optInt("mode")==WorkoutReadiness.GENTLE?"Gentle mobility":"Planned session"),14,a.LILAC));long end=j.optLong("rest");if(end>System.currentTimeMillis()){a.heading("Rest time");timer=a.text("",48,a.MINT);a.root.addView(timer);a.root.addView(a.text("Up next: "+n+" · set "+(s+1),17,a.WHITE));a.button(a.root,"+ 15 seconds",()->adjust(15));a.button(a.root,"+ 30 seconds",()->adjust(30));a.button(a.root,"− 15 seconds",()->adjust(-15));a.button(a.root,"Skip rest",()->adjust(-99999));h.post(tick);}else{if(end>0){set(j,"rest",0);save(j);}a.heading(n);if(t<5){sessionCard.addView(a.text("SET "+(s+1)+" OF "+j.optInt("setsPerExercise",2),17,a.PINK));int base=j.optInt("targetReps",10);JSONObject targets=j.optJSONObject("machineTargets");
  int target=targets==null?base:targets.optInt(n,base);
  sessionCard.addView(a.text(target+" REPS SUGGESTED",30,a.PINK));
- if(target>base)a.root.addView(a.text("Optional unlock · "+base+" reps is still fine",15,a.LILAC));EditText reps=a.field(a.root,"Actual repetitions",String.valueOf(target),true);String known=savedKg(n);
+ a.root.addView(a.text("Log what you actually do. You can stop short of the suggestion.",14,a.LILAC));EditText reps=a.field(a.root,"Actual repetitions",String.valueOf(target),true);String known=savedKg(n);
  EditText kg=a.field(a.root,known.isEmpty()?"What kg are you working with today?":"Working weight today (kg)",known,true);
  kg.setInputType(8194);kg.setHint("Leave blank if unknown");
  a.root.addView(a.text(known.isEmpty()?"I’ll remember this for "+n+". Use 0 if unloaded.":"Prefilled from your last logged weight. Change it if today is different.",13,a.MUTED));
@@ -223,7 +258,19 @@ final class Guided {
    h.postDelayed(this,1000);
   }
  };
- void complete(JSONObject j,int reps,String kg,int mins,boolean comfortable){JSONObject fresh=state();if(!fresh.has("routine")||fresh.optInt("index")!=j.optInt("index")||fresh.optInt("set")!=j.optInt("set")||fresh.optLong("rest")>System.currentTimeMillis())return;JSONObject r=new JSONObject();String n=current(fresh);set(r,"exercise",n);set(r,"reps",reps);set(r,"kg",kg);set(r,"minutes",mins);fresh.optJSONArray("records").put(r);int i=fresh.optInt("index"),s=fresh.optInt("set")+1;if(s>=fresh.optInt("setsPerExercise",2)||fresh.optInt("type")>=5){i++;s=0;}set(fresh,"index",i);set(fresh,"set",s);learn(n,kg,reps,fresh.optInt("trainingGoal",0),comfortable&&fresh.optInt("mode")==WorkoutReadiness.PLANNED);if(reps>0||mins>0)a.sparkles.play(Sparkles.SET);if(i<fresh.optJSONArray("exercises").length()){set(fresh,"rest",System.currentTimeMillis()+fresh.optInt("restSeconds",90)*1000L);save(fresh);RestAlarm.schedule(a,fresh.optLong("rest"));a.show(5);}else{save(fresh);a.show(5);}}
+ void complete(JSONObject j,int reps,String kg,int mins,boolean comfortable){JSONObject fresh=state();if(!fresh.has("routine")||fresh.optInt("index")!=j.optInt("index")||fresh.optInt("set")!=j.optInt("set")||fresh.optLong("rest")>System.currentTimeMillis())return;JSONObject r=new JSONObject();String n=current(fresh);set(r,"exercise",n);set(r,"reps",reps);set(r,"kg",kg);set(r,"minutes",mins);set(r,"comfortable",comfortable);fresh.optJSONArray("records").put(r);
+ int i=fresh.optInt("index"),s=fresh.optInt("set")+1;
+ if(fresh.optInt("type")<5 && reps>0 && validKg(kg)){
+  if(fresh.optInt("mode")==WorkoutReadiness.PLANNED){
+   JSONObject observation=new JSONObject();set(observation,"reps",reps);set(observation,"kg",kg);set(observation,"comfortable",comfortable);
+   p().edit().putString("rep_observation_"+n,observation.toString()).apply();
+  }
+  JSONObject targetMap=fresh.optJSONObject("machineTargets");
+  if(targetMap!=null&&s<fresh.optInt("setsPerExercise",2)){
+   set(targetMap,n,RepCoach.sameSession(targetMap.optInt(n,fresh.optInt("targetReps",10)),reps,comfortable));
+  }
+ }
+ if(s>=fresh.optInt("setsPerExercise",2)||fresh.optInt("type")>=5){i++;s=0;}set(fresh,"index",i);set(fresh,"set",s);learn(n,kg,reps,fresh.optInt("trainingGoal",0),comfortable&&fresh.optInt("mode")==WorkoutReadiness.PLANNED);if(reps>0||mins>0)a.sparkles.play(Sparkles.SET);if(i<fresh.optJSONArray("exercises").length()){set(fresh,"rest",System.currentTimeMillis()+fresh.optInt("restSeconds",90)*1000L);save(fresh);RestAlarm.schedule(a,fresh.optLong("rest"));a.show(5);}else{save(fresh);a.show(5);}}
  void adjust(int secs){JSONObject j=state();long end=Math.max(System.currentTimeMillis(),j.optLong("rest")+secs*1000L);set(j,"rest",end);save(j);RestAlarm.schedule(a,end);a.show(5);}
  Runnable activityTick=new Runnable(){public void run(){if(a.page!=5||timer==null)return;long left=Math.max(0,(state().optLong("timedEnd")-System.currentTimeMillis()+999)/1000);timer.setText(left==0?"Time complete":String.format(Locale.ROOT,"%d:%02d",left/60,left%60));if(left>0)h.postDelayed(this,250);}};
  Runnable tick=new Runnable(){public void run(){if(a.page!=5)return;long left=Math.max(0,(state().optLong("rest")-System.currentTimeMillis()+999)/1000);if(left==0){a.show(5);return;}if(timer!=null)timer.setText(String.format(Locale.ROOT,"%d:%02d",left/60,left%60));h.postDelayed(this,200);}};

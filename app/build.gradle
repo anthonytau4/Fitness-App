@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'nz.fitness.tracker'; compileSdk 35
- defaultConfig { applicationId 'nz.fitness.tracker'; minSdk 26; targetSdk 35; versionCode 31; versionName '0.31' }
+ defaultConfig { applicationId 'nz.fitness.tracker'; minSdk 26; targetSdk 35; versionCode 32; versionName '0.32' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 android { androidResources { noCompress += 'tflite' } }

@@ -169,3 +169,6 @@ java -cp /tmp/fitness-step-tests nz.fitness.tracker.TrackingUpdateRulesTest
 ```
 
 On a physical phone, walk 20 counted steps with the app open and repeat after locking your screen. Check that the ring/notification catch up, the daily total persists after reopening, and it no longer increases after Stop.
+
+### v0.32: Your reps and sleep history
+Guided strength suggestions use logged reps at the working weight for each machine. The next set can ease down after a harder set. A lighter session does not overwrite the normal-session rep baseline, and the app never increases your working weight. Health now labels sleep by hours, no rating required, and shows an editable seven-day history and average based only on logged nights. The duration labels use the [NHLBI adult sleep reference](https://www.nhlbi.nih.gov/health/sleep/how-much-sleep); they do not infer sleep quality.

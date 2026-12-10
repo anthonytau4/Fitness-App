@@ -17,10 +17,8 @@ final class SleepCheck {
     private final MainActivity a;
     SleepCheck(MainActivity a) { this.a = a; }
     private String key(LocalDate d) { return "sleep_minutes_" + d; }
-    private String rating(LocalDate d) { return "sleep_rested_" + d; }
     boolean has(LocalDate d) { return a.p().contains(key(d)); }
     int minutes(LocalDate d) { return SleepRecovery.length(a.p().getInt(key(d),0)); }
-    int rested(LocalDate d) { return SleepRecovery.rest(a.p().getInt(rating(d),0)); }
 
     String duration(int minutes) {
         if (minutes < 60) return minutes + " min";
@@ -28,16 +26,7 @@ final class SleepCheck {
     }
     String summary(LocalDate d) {
         if (!has(d)) return "No sleep logged";
-        int r = rested(d);
-        return duration(minutes(d)) + " sleep · " + (r > 0 ? "Felt " + SleepRecovery.feeling(r).toLowerCase(Locale.getDefault()) : "Self-reported");
-    }
-    String suggestion(LocalDate d) {
-        int shortNights = 0;
-        for (int i=1;i<=2;i++) {
-            LocalDate earlier=d.minusDays(i);
-            if(has(earlier)&&minutes(earlier)<360)shortNights++;
-        }
-        return SleepRecovery.advice(SleepRecovery.advise(has(d),minutes(d),rested(d),shortNights));
+        return duration(minutes(d))+" sleep · "+SleepRecovery.durationLabel(minutes(d));
     }
     void card(LinearLayout parent) {
         LocalDate day=LocalDate.now();
@@ -45,16 +34,34 @@ final class SleepCheck {
         a.sectionBackdrop(card,0xff292237,0xff201a29,0xff655570);
         card.addView(a.text("SLEEP & RECOVERY",12,a.LILAC));a.space(card,6);
         card.addView(a.text(summary(day),19,a.WHITE));a.space(card,6);
-        String suggestion=suggestion(day);
-        card.addView(a.text(!has(day)?"Log how long you slept and how you feel.":suggestion.isEmpty()?
-                "Use how you feel now to choose today’s effort.":suggestion,14,a.MUTED));
-        a.button(card,has(day)?"Edit sleep check-in":"Log sleep & how I feel",()->edit(day,FitnessRoutes.HEALTH));
+        card.addView(a.text(has(day)?SleepRecovery.durationNote(minutes(day)):
+                "Log your hours to see where the night lands. No rating needed.",14,a.MUTED));
+        int total=0,count=0;
+        for(int i=0;i<7;i++){LocalDate d=day.minusDays(i);if(has(d)){total+=minutes(d);count++;}}
+        if(count>0){
+            a.space(card,6);
+            card.addView(a.text("7-day view · "+duration(Math.round(total/(float)count))+
+                " average across "+count+(count==1?" logged night":" logged nights"),14,a.LILAC));
+        }
+        a.button(card,has(day)?"Edit sleep check-in":"Log hours slept",()->edit(day,FitnessRoutes.HEALTH));
+        a.button(card,"Last seven nights",this::history);
+    }
+    private void history() {
+        LinearLayout form=a.form();
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Last seven nights")
+            .setView(a.wrap(form)).setPositiveButton("Done",null).create();
+        LocalDate today=LocalDate.now();
+        for(int i=0;i<7;i++){
+            LocalDate day=today.minusDays(i);
+            String date=i==0?"Today":day.format(DateTimeFormatter.ofPattern("EEE, d MMM",Locale.getDefault()));
+            a.button(form,date+" · "+summary(day),()->{dialog.dismiss();edit(day,FitnessRoutes.HEALTH);});
+        }
+        dialog.show();
     }
     void workoutHint(LinearLayout parent) {
         LocalDate day=LocalDate.now();
         if(!has(day))return;
-        String hint=suggestion(day);
-        if(hint.isEmpty())return;
+        String hint=SleepRecovery.durationNote(minutes(day));
         a.space(parent,9);
         parent.addView(a.text("Sleep check-in · "+summary(day),14,a.LILAC));
         a.space(parent,4);
@@ -74,7 +81,6 @@ final class SleepCheck {
         form.addView(a.text("For the sleep that ended "+day+". Self-reported; the phone doesn’t measure your sleep.",14,a.MUTED));
         a.space(form,12);
         int[] sleep={has(d)?minutes(d):-1};
-        int[] feeling={rested(d)};
         TextView time=a.text("",20,a.WHITE);
         time.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);form.addView(time);
         SeekBar hours=slider("Time asleep in 15-minute steps",96,Math.max(0,Math.round(sleep[0]/15f)));
@@ -96,28 +102,19 @@ final class SleepCheck {
         }
         a.button(form,"I didn’t sleep",()->{sleep[0]=0;hours.setProgress(0);time.setText("Time asleep · 0 min");});
         a.space(form,14);
-        TextView feelingText=a.text("How rested? · "+SleepRecovery.feeling(feeling[0]),18,a.WHITE);
-        feelingText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);form.addView(feelingText);
-        SeekBar rest=slider("How rested you feel, from not rated to very rested",5,feeling[0]);form.addView(rest);
-        form.addView(a.text("Optional. This records how you feel, not a sleep score.",14,a.MUTED));
         if(sleep[0]>=0)time.setText("Time asleep · "+duration(sleep[0]));else time.setText("Time asleep · Not entered");
         hours.setOnSeekBarChangeListener(new Changes(){
             @Override public void onProgressChanged(SeekBar b,int value,boolean fromUser){
                 if(fromUser){sleep[0]=value*15;time.setText("Time asleep · "+duration(sleep[0]));}
             }
         });
-        rest.setOnSeekBarChangeListener(new Changes(){
-            @Override public void onProgressChanged(SeekBar b,int value,boolean fromUser){
-                if(fromUser){feeling[0]=value;feelingText.setText("How rested? · "+SleepRecovery.feeling(value));}
-            }
-        });
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Sleep check-in").setView(a.wrap(form))
                 .setNegativeButton("Cancel",null)
-                .setNeutralButton("Clear entry",(v,w)->{a.p().edit().remove(key(d)).remove(rating(d)).apply();a.show(page);})
+                .setNeutralButton("Clear entry",(v,w)->{a.p().edit().remove(key(d)).remove("sleep_rested_"+d).apply();a.show(page);})
                 .setPositiveButton("Save",null).create();
         dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(w->{
             if(sleep[0]<0){a.toast("Move the sleep slider or enter bedtime and wake time first.");return;}
-            a.p().edit().putInt(key(d),sleep[0]).putInt(rating(d),feeling[0]).apply();
+            a.p().edit().putInt(key(d),sleep[0]).apply();
             dialog.dismiss();a.show(page);
         }));
         dialog.show();
