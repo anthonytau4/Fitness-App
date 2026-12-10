@@ -1,6 +1,6 @@
 # Fitness for Android
 
-[Download Fitness-App.apk](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.30 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
+[Download the previous Fitness-App v0.30 APK](https://github.com/anthonytau4/Fitness-App/raw/refs/heads/main/downloads/Fitness-App.apk) for Android 8 or newer. Install v0.30 over the existing GitHub APK to keep your local data. This is a debug-signed APK, not a Play Store release.
 
 ## The Fitness menu
 
@@ -126,7 +126,15 @@ The same page lets you turn unlogged walk prompts off. When step tracking sees s
 - Local food log with a calorie ring, seven-day history, and an optional reference you set yourself. Rep targets follow your workout goal, not calorie intake.
 - Local workout history, self-reported stamina, profile, and progress photos.
 
+## Daily nutrition and meal photos (v0.31)
+
+**Health → Today’s nutrition** shows calories and protein together. Log a meal manually, choose a photo, or take one using Android’s camera app. Recognition runs offline using [Google’s AIY Food Classifier](https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1). The app uses the selected photo only for that draft and doesn’t send or copy it into your food log.
+
+The model suggests possible dishes, not serving weights. Confirm the dish and choose or enter a rough weight. Supported foods use rounded typical nutrition values, informed by [USDA FoodData Central](https://fdc.nal.usda.gov/), not verified values for the pictured recipe. Oils, sauces, and mixed plates can throw the estimate off. The numbers stay editable, no totals change until you save, and unknown foods can be logged manually. Use **Choose day** to review or correct past entries. Existing food, shake, and activity data share the same storage as before.
+
 ## Build and test
+
+The first Gradle build fetches and verifies the pinned model automatically. To stage it separately, run `bash tools/install-food-model.sh`. The APK bundles it for use without a connection.
 
 Open in Android Studio with JDK 17, Gradle 8.9, and Android SDK 35. Run `gradle :app:assembleDebug`. A build signed with a different key cannot update the published APK in place. The signing key is not in the repository.
 

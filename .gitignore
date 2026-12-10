@@ -1,0 +1,7 @@
+
+/app/src/main/assets/food/food.tflite
+/app/src/main/assets/food/labels.txt
+/local.properties
+/.gradle/
+/app/build/
+/build/
